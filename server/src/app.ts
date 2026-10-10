@@ -24,13 +24,24 @@ export function createApp(ctx: AppContext): Express {
     res.status(404).json({ error: 'Not found' });
   });
 
-  const onError: ErrorRequestHandler = (err, _req, res, _next) => {
+  // Errors that carry an HTTP status (e.g. body-parser: 400 malformed JSON, 413 too large) keep it.
+  const onError: ErrorRequestHandler = (err, _req, res, next) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
     const message = err instanceof Error ? err.message : String(err);
-    res.status(500).json({ error: message });
+    res.status(httpStatusOf(err)).json({ error: message });
   };
   app.use(onError);
 
   return app;
+}
+
+function httpStatusOf(err: unknown): number {
+  const candidate = err as { status?: unknown; statusCode?: unknown } | null;
+  const status = candidate?.status ?? candidate?.statusCode;
+  return typeof status === 'number' && Number.isInteger(status) && status >= 400 && status <= 599 ? status : 500;
 }
 
 export async function startServer(app: Express, config: Config): Promise<http.Server> {

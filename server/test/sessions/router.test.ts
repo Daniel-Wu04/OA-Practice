@@ -4,6 +4,7 @@ import path from 'node:path';
 import express from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createServices } from '../../src/practice';
 import { createSessionStore, type SessionStore } from '../../src/sessions';
 import { sessionsRouter } from '../../src/sessions/router';
 import { createOne, noteAt } from './helpers';
@@ -17,7 +18,8 @@ beforeEach(async () => {
   store = createSessionStore(path.join(root, 'sessions'));
   app = express();
   app.use(express.json());
-  app.use('/api/sessions', sessionsRouter({ config: { host: '127.0.0.1', port: 0, dataDir: root } }));
+  const config = { host: '127.0.0.1', port: 0, dataDir: root };
+  app.use('/api/sessions', sessionsRouter({ config, services: createServices(config, { store }) }));
 });
 
 afterEach(async () => {

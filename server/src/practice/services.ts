@@ -1,0 +1,32 @@
+import path from 'node:path';
+import type { LLMProvider, TestRunResult } from '@lp/shared';
+import type { Config } from '../config';
+import { createProvider } from '../providers';
+import { runTests, type RunTestsOptions } from '../runner';
+import { createSessionStore, type SessionStore } from '../sessions';
+
+/** Everything the routes share. Built once per app; tests override pieces (provider, rng, …). */
+export interface PracticeServices {
+  scenariosDir: string;
+  sessionsDir: string;
+  /** The one store for `sessionsDir`: two stores on one directory could hand out the same seq. */
+  store: SessionStore;
+  provider: LLMProvider;
+  runTests: (opts: RunTestsOptions) => Promise<TestRunResult>;
+  rng: () => number;
+  now: () => Date;
+}
+
+export function createServices(config: Config, overrides: Partial<PracticeServices> = {}): PracticeServices {
+  const scenariosDir = overrides.scenariosDir ?? path.join(config.dataDir, 'scenarios');
+  const sessionsDir = overrides.sessionsDir ?? path.join(config.dataDir, 'sessions');
+  return {
+    scenariosDir,
+    sessionsDir,
+    store: overrides.store ?? createSessionStore(sessionsDir),
+    provider: overrides.provider ?? createProvider(config),
+    runTests: overrides.runTests ?? runTests,
+    rng: overrides.rng ?? Math.random,
+    now: overrides.now ?? (() => new Date()),
+  };
+}

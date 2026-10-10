@@ -4,6 +4,7 @@ import express from 'express';
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ListScenariosResponse } from '@lp/shared';
+import { createServices } from '../../src/practice';
 import { scenariosRouter } from '../../src/scenarios/router';
 import { makeToyRoot, removeTmpDirs } from './helpers';
 
@@ -11,7 +12,8 @@ afterEach(removeTmpDirs);
 
 function appFor(dataDir: string) {
   const app = express();
-  app.use('/api/scenarios', scenariosRouter({ config: { host: '127.0.0.1', port: 0, dataDir } }));
+  const config = { host: '127.0.0.1', port: 0, dataDir };
+  app.use('/api/scenarios', scenariosRouter({ config, services: createServices(config) }));
   return app;
 }
 

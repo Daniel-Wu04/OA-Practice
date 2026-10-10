@@ -130,6 +130,21 @@ describe('runTests limits', () => {
   );
 
   it(
+    'does not wait for a never-cleared setInterval (--forceExit)',
+    async () => {
+      const cwd = await toyCopy(['starter'], {
+        'tests/interval.test.js': "setInterval(() => {}, 1000);\ntest('ok', () => { expect(1).toBe(1); });\n",
+      });
+      const started = Date.now();
+      const result = await runTests({ cwd, testRunner: 'jest', testPaths: ['tests/interval.test.js'], timeoutMs: 20_000 });
+      expect(Date.now() - started).toBeLessThan(10_000);
+      expect(result).toMatchObject({ completed: true, timedOut: false, passed: 1, total: 1 });
+      expect(processesMentioning(cwd)).toBe('');
+    },
+    RUN_TIMEOUT,
+  );
+
+  it(
     'kills a busy loop with the CPU limit before the timeout',
     async () => {
       const cwd = await toyCopy(['starter'], { 'tests/spin.test.js': SPIN_TEST });

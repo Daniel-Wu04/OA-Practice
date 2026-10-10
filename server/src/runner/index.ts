@@ -45,6 +45,8 @@ export async function runTests(opts: RunTestsOptions): Promise<TestRunResult> {
       `--outputFile=${outputFile}`,
       '--runInBand',
       '--no-watchman',
+      // A leftover timer or server in the candidate's code must not hold the run open until the timeout.
+      '--forceExit',
       ...(testPaths ? ['--runTestsByPath', ...testPaths] : []),
     ];
     const run = await runDetached({

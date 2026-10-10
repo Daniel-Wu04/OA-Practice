@@ -3,10 +3,13 @@ import path from 'node:path';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp, startServer } from '../src/app';
-import { loadConfig } from '../src/config';
+import { loadConfig, type Config } from '../src/config';
+import { createServices } from '../src/practice';
+
+const appFor = (config: Config) => createApp({ config, services: createServices(config) });
 
 describe('http', () => {
-  const app = createApp({ config: loadConfig({}) });
+  const app = appFor(loadConfig({}));
 
   it('GET /api/health returns ok', async () => {
     const res = await request(app).get('/api/health');
@@ -47,7 +50,7 @@ describe('loadConfig', () => {
 });
 
 describe('startServer', () => {
-  const app = createApp({ config: loadConfig({}) });
+  const app = appFor(loadConfig({}));
 
   it('binds to 127.0.0.1', async () => {
     const server = await startServer(app, { host: '127.0.0.1', port: 0, dataDir: '/tmp/unused' });

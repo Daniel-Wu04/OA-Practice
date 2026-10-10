@@ -10,6 +10,7 @@
     "dev": "pnpm --parallel --filter ./server --filter ./web run dev",
     "test": "pnpm -r run test",
     "typecheck": "pnpm -r run typecheck",
+    "validate": "pnpm --filter ./server exec tsx scripts/validate-scenario.ts",
     "fixtures:install": "npm install --prefix fixtures/scenarios/toy/starter"
   }
 }

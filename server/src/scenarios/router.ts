@@ -1,4 +1,3 @@
-import path from 'node:path';
 import express, { type Router } from 'express';
 import type { ListScenariosResponse } from '@lp/shared';
 import type { AppContext } from '../context';
@@ -8,7 +7,7 @@ export function scenariosRouter(ctx: AppContext): Router {
   const router = express.Router();
 
   router.get('/', async (_req, res) => {
-    const items: ListScenariosResponse = await listScenarios(path.join(ctx.config.dataDir, 'scenarios'));
+    const items: ListScenariosResponse = await listScenarios(ctx.services.scenariosDir);
     res.json(items);
   });
 

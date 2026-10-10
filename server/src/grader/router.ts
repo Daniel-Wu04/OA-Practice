@@ -1,7 +1,31 @@
-import express, { type Router } from 'express';
+import express, { type Request, type Router } from 'express';
 import type { AppContext } from '../context';
+import { getReport, route, submitExplain } from '../practice';
 
-// Filled in by Wave 1/2 — see docs/contracts.md
+const sessionId = (req: Request) => String(req.params.sessionId);
+
+// The logic lives in server/src/practice/report.ts.
 export function graderRouter(ctx: AppContext): Router {
-  return express.Router();
+  const { services } = ctx;
+  const router = express.Router();
+
+  router.get(
+    '/:sessionId/report',
+    route(async (req, res) => {
+      res.json(await getReport(services, sessionId(req)));
+    }),
+  );
+
+  router.post(
+    '/:sessionId/explain',
+    route(async (req, res) => {
+      res.json(await submitExplain(services, sessionId(req), req.body));
+    }),
+  );
+
+  router.post('/:sessionId/grade', (_req, res) => {
+    res.status(501).json({ error: 'Grading needs the API provider (M8).' });
+  });
+
+  return router;
 }

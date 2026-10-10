@@ -9,6 +9,7 @@ import {
   type ServerEventPayload,
   type SessionEvent,
   type SessionSettings,
+  type SessionStatus,
   type SessionSummary,
 } from '@lp/shared';
 import { SessionClosedError, SessionNotFoundError } from './errors';
@@ -41,6 +42,17 @@ export interface SessionStore {
 }
 
 const MAX_ID_ATTEMPTS = 50;
+
+// The explain check happens after the session ends, so a batch made only of explain_check
+// events is still accepted once the session is ended or graded.
+function isLateExplainBatch(status: SessionStatus, events: unknown): boolean {
+  return (
+    (status === 'ended' || status === 'graded') &&
+    Array.isArray(events) &&
+    events.length > 0 &&
+    events.every((e: unknown) => typeof e === 'object' && e !== null && (e as { type?: unknown }).type === 'explain_check')
+  );
+}
 
 export function createSessionStore(sessionsDir: string): SessionStore {
   const enqueue = createKeyedQueue();
@@ -198,7 +210,10 @@ export function createSessionStore(sessionsDir: string): SessionStore {
     async appendClient(sessionId, events) {
       sessionDir(sessionId);
       return enqueue(sessionId, async () => {
-        const summary = await requireActive(sessionId);
+        const summary = await readSummaryFile(sessionId);
+        if (summary.status !== 'active' && !isLateExplainBatch(summary.status, events)) {
+          throw new SessionClosedError(sessionId, summary.status);
+        }
         return writeEvents(sessionId, summary.startedAt, validateClientEvents(events));
       });
     },

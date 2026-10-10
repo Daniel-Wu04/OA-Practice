@@ -1,0 +1,77 @@
+import type { ClientEvent, ExplainBlock, ReportResponse, SessionSummary } from '@lp/shared';
+import { selectExplainBlocks } from '../grader/metrics';
+import { badRequest, conflict, isRecord } from './errors';
+import { buildMetricsInput } from './metricsInput';
+import { loadScenarioById } from './scenario';
+import type { PracticeServices } from './services';
+
+const MAX_ANSWER_CHARS = 4_000;
+
+async function requireEnded(services: PracticeServices, sessionId: string): Promise<SessionSummary> {
+  const summary = await services.store.readSummary(sessionId);
+  if (summary.status === 'active') throw conflict('The report is available once the session has ended');
+  return summary;
+}
+
+async function buildReport(
+  services: PracticeServices,
+  summary: SessionSummary,
+): Promise<{ report: ReportResponse; blocks: Map<string, ExplainBlock> }> {
+  const scenario = await loadScenarioById(services.scenariosDir, summary.scenarioId);
+  const input = await buildMetricsInput(services, summary.sessionId, scenario);
+  const explainBlocks = selectExplainBlocks(input);
+  const report: ReportResponse = {
+    summary,
+    explainBlocks,
+    explainAnswers: await services.store.readExplainAnswers(summary.sessionId),
+    events: input.events,
+  };
+  return { report, blocks: new Map(explainBlocks.map((block) => [block.blockId, block])) };
+}
+
+export async function getReport(services: PracticeServices, sessionId: string): Promise<ReportResponse> {
+  const summary = await requireEnded(services, sessionId);
+  return (await buildReport(services, summary)).report;
+}
+
+function parseAnswers(body: unknown): { blockId: string; answer: string }[] {
+  const answers = isRecord(body) ? body.answers : undefined;
+  if (!Array.isArray(answers) || answers.length === 0) throw badRequest('answers must be a non-empty array');
+  const seen = new Set<string>();
+  return answers.map((raw: unknown, i) => {
+    if (!isRecord(raw) || typeof raw.blockId !== 'string' || typeof raw.answer !== 'string') {
+      throw badRequest(`answers[${i}] must be { blockId, answer } strings`);
+    }
+    if (raw.answer.trim() === '') throw badRequest(`answers[${i}].answer must not be empty`);
+    if (raw.answer.length > MAX_ANSWER_CHARS) {
+      throw badRequest(`answers[${i}].answer must be at most ${MAX_ANSWER_CHARS} characters`);
+    }
+    if (seen.has(raw.blockId)) throw badRequest(`answers[${i}]: duplicate blockId ${raw.blockId}`);
+    seen.add(raw.blockId);
+    return { blockId: raw.blockId, answer: raw.answer };
+  });
+}
+
+/** Stores the explain-check answers (merged over earlier ones) and logs one explain_check per answer. */
+export async function submitExplain(
+  services: PracticeServices,
+  sessionId: string,
+  body: unknown,
+): Promise<ReportResponse> {
+  const summary = await requireEnded(services, sessionId);
+  const answers = parseAnswers(body);
+  const { report, blocks } = await buildReport(services, summary);
+  const at = services.now().toISOString();
+  const events: ClientEvent[] = answers.map(({ blockId, answer }) => {
+    const block = blocks.get(blockId);
+    if (!block) throw badRequest(`Unknown blockId: ${blockId}`);
+    const { path, startLine, endLine, code } = block;
+    return { type: 'explain_check', blockId, path, startLine, endLine, code, answer, at };
+  });
+
+  const merged = { ...report.explainAnswers };
+  for (const { blockId, answer } of answers) merged[blockId] = answer;
+  await services.store.writeExplainAnswers(sessionId, merged);
+  await services.store.appendClient(sessionId, events);
+  return (await buildReport(services, summary)).report;
+}
