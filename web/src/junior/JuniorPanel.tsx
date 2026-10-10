@@ -22,11 +22,19 @@ export function JuniorPanel({
   // Kept across sends: follow-up questions usually concern the same files.
   const [attached, setAttached] = useState<string[]>([]);
   const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const wasSending = useRef(sending);
 
   useEffect(() => {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
   }, [messages.length, sending]);
+
+  // The textarea is disabled while sending, which drops focus; give it back for the next question.
+  useEffect(() => {
+    if (wasSending.current && !sending) inputRef.current?.focus();
+    wasSending.current = sending;
+  }, [sending]);
 
   const locked = disabled !== undefined;
   const busy = locked || sending;
@@ -148,6 +156,7 @@ export function JuniorPanel({
           </div>
         </div>
         <textarea
+          ref={inputRef}
           className={styles.input}
           aria-label="Message the junior AI"
           rows={3}

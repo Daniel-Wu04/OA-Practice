@@ -206,6 +206,47 @@ describe('JuniorPanel', () => {
     expect(props.onSend).not.toHaveBeenCalled();
   });
 
+  it('opens links in assistant replies in a new tab', () => {
+    setup({
+      messages: [
+        {
+          messageId: 'a9',
+          role: 'assistant',
+          at: '2026-10-10T10:00:00.000Z',
+          text: 'See [the Express docs](https://expressjs.com/en/api.html).',
+          codeBlocks: [],
+        },
+      ],
+    });
+    const link = screen.getByRole('link', { name: 'the Express docs' });
+    expect(link).toHaveAttribute('href', 'https://expressjs.com/en/api.html');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noreferrer');
+  });
+
+  it('re-focuses the textarea when a send finishes, and not before', () => {
+    const props: JuniorPanelProps = {
+      messages: [],
+      files: FILES,
+      activePath: null,
+      sending: false,
+      modelLabel: 'm',
+      showApply: true,
+      onSend: vi.fn(),
+      onApply: vi.fn(),
+      onCopy: vi.fn(),
+    };
+    const { rerender } = render(<JuniorPanel {...props} />);
+    expect(input()).not.toHaveFocus();
+
+    rerender(<JuniorPanel {...props} sending />);
+    expect(input()).toBeDisabled();
+    expect(input()).not.toHaveFocus();
+
+    rerender(<JuniorPanel {...props} sending={false} />);
+    expect(input()).toHaveFocus();
+  });
+
   it('shows Thinking… and disables Send while sending', () => {
     setup({ sending: true });
     expect(screen.getByText('Thinking…')).toBeInTheDocument();

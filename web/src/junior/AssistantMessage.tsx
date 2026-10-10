@@ -1,9 +1,15 @@
 import Markdown from 'react-markdown';
+import type { Components } from 'react-markdown';
 import type { JuniorMessageView } from '@lp/shared';
 import type { AiBlockRef } from '../contracts';
 import { CodeCard } from './CodeCard';
 import { splitFences } from './splitFences';
 import styles from './JuniorPanel.module.css';
+
+// Links open in a new tab: following one in place would leave the session.
+const MARKDOWN_COMPONENTS: Components = {
+  a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
+};
 
 interface AssistantMessageProps {
   message: JuniorMessageView;
@@ -32,7 +38,7 @@ export function AssistantMessage({ message, showApply, onApply, onCopy }: Assist
 
   const prose = (text: string, key: string) => (
     <div key={key} className={styles.prose}>
-      <Markdown>{text}</Markdown>
+      <Markdown components={MARKDOWN_COMPONENTS}>{text}</Markdown>
     </div>
   );
 

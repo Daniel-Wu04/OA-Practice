@@ -1,0 +1,139 @@
+import type {
+  AppendEventsRequest,
+  AppendEventsResponse,
+  ClientEvent,
+  CreateSessionRequest,
+  CreateSessionResponse,
+  EndSessionRequest,
+  EndSessionResponse,
+  FileContentResponse,
+  ListJuniorMessagesResponse,
+  ListScenariosResponse,
+  ListSessionsResponse,
+  ReportResponse,
+  RunTestsResponse,
+  SaveFileRequest,
+  SaveFileResponse,
+  SendJuniorMessageRequest,
+  SendJuniorMessageResponse,
+  SessionEndReason,
+  SessionView,
+  SubmitExplainRequest,
+} from '@lp/shared';
+
+/** A non-2xx response. `message` is the server's `error` text when it sent one. */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+/** A readable message for any thrown value. */
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function serverError(text: string): string | null {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (parsed && typeof parsed === 'object' && typeof (parsed as { error?: unknown }).error === 'string') {
+      return (parsed as { error: string }).error;
+    }
+  } catch {
+    // Not JSON: fall back to the status text.
+  }
+  return null;
+}
+
+async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const init: RequestInit = { method };
+  if (body !== undefined) {
+    init.headers = { 'Content-Type': 'application/json' };
+    init.body = JSON.stringify(body);
+  }
+  const response = await fetch(url, init);
+  const text = await response.text();
+  if (!response.ok) {
+    const message = serverError(text) ?? (response.statusText || `Request failed (${response.status})`);
+    throw new ApiError(response.status, message);
+  }
+  // Some routes may answer with an empty body (e.g. 204).
+  return (text === '' ? undefined : JSON.parse(text)) as T;
+}
+
+const enc = encodeURIComponent;
+const sessionUrl = (sessionId: string) => `/api/sessions/${enc(sessionId)}`;
+const withPath = (url: string, path: string) => `${url}?${new URLSearchParams({ path }).toString()}`;
+
+/** Where client events are posted; also the `sendBeacon` target. */
+export function eventsUrl(sessionId: string): string {
+  return `${sessionUrl(sessionId)}/events`;
+}
+
+export function listScenarios(): Promise<ListScenariosResponse> {
+  return request('GET', '/api/scenarios');
+}
+
+export function createSession(body: CreateSessionRequest): Promise<CreateSessionResponse> {
+  return request('POST', '/api/sessions', body);
+}
+
+export function listSessions(): Promise<ListSessionsResponse> {
+  return request('GET', '/api/sessions');
+}
+
+export function getSession(sessionId: string): Promise<SessionView> {
+  return request('GET', sessionUrl(sessionId));
+}
+
+export function getFile(sessionId: string, path: string): Promise<FileContentResponse> {
+  return request('GET', withPath(`${sessionUrl(sessionId)}/file`, path));
+}
+
+export function getStarterFile(sessionId: string, path: string): Promise<FileContentResponse> {
+  return request('GET', withPath(`${sessionUrl(sessionId)}/starter-file`, path));
+}
+
+export function saveFile(sessionId: string, path: string, content: string): Promise<SaveFileResponse> {
+  const body: SaveFileRequest = { path, content };
+  return request('PUT', `${sessionUrl(sessionId)}/file`, body);
+}
+
+export function appendEvents(sessionId: string, events: ClientEvent[]): Promise<AppendEventsResponse> {
+  const body: AppendEventsRequest = { events };
+  return request('POST', eventsUrl(sessionId), body);
+}
+
+export function runTests(sessionId: string): Promise<RunTestsResponse> {
+  return request('POST', `${sessionUrl(sessionId)}/tests`);
+}
+
+export function endSession(sessionId: string, reason: SessionEndReason): Promise<EndSessionResponse> {
+  const body: EndSessionRequest = { reason };
+  return request('POST', `${sessionUrl(sessionId)}/end`, body);
+}
+
+export function listJuniorMessages(sessionId: string): Promise<ListJuniorMessagesResponse> {
+  return request('GET', `/api/junior/${enc(sessionId)}/messages`);
+}
+
+export function sendJuniorMessage(
+  sessionId: string,
+  body: SendJuniorMessageRequest,
+): Promise<SendJuniorMessageResponse> {
+  return request('POST', `/api/junior/${enc(sessionId)}/messages`, body);
+}
+
+export function getReport(sessionId: string): Promise<ReportResponse> {
+  return request('GET', `/api/grader/${enc(sessionId)}/report`);
+}
+
+/** The contract defines no response body; callers re-fetch the report. */
+export async function submitExplain(sessionId: string, answers: SubmitExplainRequest['answers']): Promise<void> {
+  const body: SubmitExplainRequest = { answers };
+  await request<unknown>('POST', `/api/grader/${enc(sessionId)}/explain`, body);
+}

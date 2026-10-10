@@ -49,6 +49,22 @@ describe('TaskPanel', () => {
     expect(screen.queryByText('AI allowed')).not.toBeInTheDocument();
   });
 
+  it('opens markdown links in a new tab, in the task text and the stage description', () => {
+    render(
+      <TaskPanel
+        title="T"
+        markdown="See [the docs](https://example.com/docs)."
+        stage={{ ...stage, description: 'Read [the spec](https://example.com/spec).' }}
+      />,
+    );
+    for (const name of ['the docs', 'the spec']) {
+      const link = screen.getByRole('link', { name });
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noreferrer');
+    }
+    expect(screen.getByRole('link', { name: 'the docs' })).toHaveAttribute('href', 'https://example.com/docs');
+  });
+
   it('has no stage line or badge without a stage', () => {
     render(<TaskPanel title="T" markdown="body" />);
     expect(screen.queryByText(/Stage \d+ of/)).not.toBeInTheDocument();

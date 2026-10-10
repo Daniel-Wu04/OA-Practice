@@ -1,0 +1,9 @@
+.box {
+  margin: 0;
+  padding: 24px;
+}
+
+.message {
+  margin: 0 0 12px;
+  color: var(--danger);
+}

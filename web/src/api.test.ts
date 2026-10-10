@@ -1,0 +1,118 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  ApiError,
+  appendEvents,
+  createSession,
+  endSession,
+  eventsUrl,
+  getFile,
+  getReport,
+  getSession,
+  getStarterFile,
+  listJuniorMessages,
+  listScenarios,
+  listSessions,
+  runTests,
+  saveFile,
+  sendJuniorMessage,
+  submitExplain,
+} from './api';
+import { mockFetch, noteEvent } from './routes/testUtils';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function lastInit(fetchMock: ReturnType<typeof mockFetch>['fetchMock']): { url: string; init: RequestInit | undefined } {
+  const [input, init] = fetchMock.mock.calls.at(-1)!;
+  return { url: String(input), init };
+}
+
+describe('api URLs and bodies', () => {
+  it('GETs the list routes without a body', async () => {
+    const { fetchMock } = mockFetch({
+      'GET /api/scenarios': { body: [{ id: 'toy' }] },
+      'GET /api/sessions': { body: [] },
+    });
+    await expect(listScenarios()).resolves.toEqual([{ id: 'toy' }]);
+    expect(lastInit(fetchMock)).toEqual({ url: '/api/scenarios', init: { method: 'GET' } });
+    await expect(listSessions()).resolves.toEqual([]);
+    expect(lastInit(fetchMock).url).toBe('/api/sessions');
+  });
+
+  it('encodes ids in the path and file paths with URLSearchParams', async () => {
+    const id = 'a b/c';
+    const { fetchMock } = mockFetch({});
+    const urls: string[] = [];
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      urls.push(String(input));
+      return new Response('{}', { status: 200 });
+    });
+
+    await getSession(id);
+    await getFile(id, 'src/my file&x=1.js');
+    await getStarterFile(id, 'src/a.js');
+    await listJuniorMessages(id);
+    await getReport(id);
+
+    expect(urls).toEqual([
+      '/api/sessions/a%20b%2Fc',
+      '/api/sessions/a%20b%2Fc/file?path=src%2Fmy+file%26x%3D1.js',
+      '/api/sessions/a%20b%2Fc/starter-file?path=src%2Fa.js',
+      '/api/junior/a%20b%2Fc/messages',
+      '/api/grader/a%20b%2Fc/report',
+    ]);
+    expect(eventsUrl(id)).toBe('/api/sessions/a%20b%2Fc/events');
+  });
+
+  it('sends JSON bodies with the right method and content type', async () => {
+    const { calls, fetchMock } = mockFetch({
+      'POST /api/sessions': { body: { session: {} } },
+      'PUT /api/sessions/s1/file': { body: { ok: true } },
+      'POST /api/sessions/s1/events': { body: { accepted: 1, lastSeq: 9 } },
+      'POST /api/sessions/s1/tests': { body: { passed: 1 } },
+      'POST /api/sessions/s1/end': { body: { summary: {}, explainBlocks: [] } },
+      'POST /api/junior/s1/messages': { body: { prompt: {}, response: {} } },
+      'POST /api/grader/s1/explain': { status: 204 },
+    });
+
+    await createSession({ scenarioId: 'toy', settings: { unreliable: true } });
+    expect(lastInit(fetchMock).init?.headers).toEqual({ 'Content-Type': 'application/json' });
+    await saveFile('s1', 'src/a.js', 'x');
+    await expect(appendEvents('s1', [noteEvent('hi')])).resolves.toEqual({ accepted: 1, lastSeq: 9 });
+    await runTests('s1');
+    expect(lastInit(fetchMock).init).toEqual({ method: 'POST' });
+    await endSession('s1', 'submitted');
+    await sendJuniorMessage('s1', { text: 'why?', contextFiles: ['src/a.js'] });
+    await expect(submitExplain('s1', [{ blockId: 'a1:0', answer: 'because' }])).resolves.toBeUndefined();
+
+    expect(calls.map((c) => [c.method, c.path, c.body])).toEqual([
+      ['POST', '/api/sessions', { scenarioId: 'toy', settings: { unreliable: true } }],
+      ['PUT', '/api/sessions/s1/file', { path: 'src/a.js', content: 'x' }],
+      ['POST', '/api/sessions/s1/events', { events: [noteEvent('hi')] }],
+      ['POST', '/api/sessions/s1/tests', undefined],
+      ['POST', '/api/sessions/s1/end', { reason: 'submitted' }],
+      ['POST', '/api/junior/s1/messages', { text: 'why?', contextFiles: ['src/a.js'] }],
+      ['POST', '/api/grader/s1/explain', { answers: [{ blockId: 'a1:0', answer: 'because' }] }],
+    ]);
+  });
+});
+
+describe('ApiError', () => {
+  it('carries the status and the server error message', async () => {
+    mockFetch({ 'POST /api/sessions': { status: 409, statusText: 'Conflict', body: { error: 'Run npm install first' } } });
+    const error = await createSession({ scenarioId: 'toy' }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 409, message: 'Run npm install first', name: 'ApiError' });
+  });
+
+  it('falls back to the status text when the body has no error', async () => {
+    mockFetch({ 'GET /api/sessions': { status: 502, statusText: 'Bad Gateway', body: 'upstream down' } });
+    await expect(listSessions()).rejects.toMatchObject({ status: 502, message: 'Bad Gateway' });
+  });
+
+  it('still produces a message when there is no status text either', async () => {
+    mockFetch({ 'GET /api/sessions': { status: 500 } });
+    await expect(listSessions()).rejects.toMatchObject({ status: 500, message: 'Request failed (500)' });
+  });
+});

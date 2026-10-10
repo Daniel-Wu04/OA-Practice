@@ -32,61 +32,197 @@ a {
   color: var(--accent);
 }
 
-.page {
-  padding: 24px;
+/* ---------------------------------------------------------------- App shell */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
-.session-grid {
+.app-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 24px;
+  height: 40px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.app-title {
+  margin: 0;
+  font-size: 15px;
+}
+
+.app-title a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.app-bar a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Home, history and report scroll here; the session page fits exactly and never scrolls. */
+.app-main {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.route-error {
+  max-width: 960px;
+  margin: 16px auto 0;
+  padding: 8px 12px;
+  border: 1px solid var(--danger);
+  border-radius: 4px;
+  color: var(--danger);
+}
+
+/* ---------------------------------------------------------------- Session page */
+
+.session {
   display: grid;
   height: 100%;
-  grid-template-columns: 220px minmax(0, 1fr) 340px;
-  grid-template-rows: 48px minmax(0, 1fr) 220px;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-rows: auto minmax(0, 1fr) 260px;
   grid-template-areas:
-    'task   task   timer'
-    'files  editor junior'
-    'tests  tests  notes';
+    'bar       bar'
+    'workspace junior'
+    'bottom    notes';
   gap: 1px;
+  overflow: hidden;
   background: var(--border);
 }
 
-.region {
-  background: var(--panel);
+.session-bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 16px;
   min-width: 0;
+  padding: 6px 12px;
+  background: var(--panel);
+}
+
+.session-title {
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-stage {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-bar-spacer {
+  flex: 1;
+}
+
+.session-submit {
+  flex: none;
+  padding: 4px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.session-submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.session-submit:focus-visible,
+.session-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.session-panel {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--panel);
+}
+
+.session-workspace {
+  grid-area: workspace;
+}
+
+.session-junior {
+  grid-area: junior;
+  padding: 8px 12px;
+}
+
+.session-notes {
+  grid-area: notes;
+  padding: 8px 12px;
+}
+
+.session-bottom {
+  grid-area: bottom;
+  display: flex;
+  flex-direction: column;
+}
+
+.session-tabs {
+  display: flex;
+  flex: none;
+  border-bottom: 1px solid var(--border);
+}
+
+.session-tab {
+  padding: 6px 16px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.session-tab[aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+
+.session-tabpanel {
+  flex: 1;
   min-height: 0;
   padding: 8px 12px;
   overflow: auto;
 }
 
-.region-label {
-  color: var(--muted);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+.session-tabpanel[hidden] {
+  display: none;
 }
 
-.session-id {
-  margin-left: 12px;
-  color: var(--text);
+.session-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
 }
 
-.area-task {
-  grid-area: task;
-}
-.area-timer {
-  grid-area: timer;
-}
-.area-files {
-  grid-area: files;
-}
-.area-editor {
-  grid-area: editor;
-}
-.area-junior {
-  grid-area: junior;
-}
-.area-tests {
-  grid-area: tests;
-}
-.area-notes {
-  grid-area: notes;
+.session-overlay-text {
+  margin: 0;
+  padding: 16px 24px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  font-size: 16px;
 }
