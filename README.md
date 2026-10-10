@@ -47,7 +47,8 @@ PRACTICE_GRADER_MODEL=claude-sonnet-5-5
 - **Use a key from your personal Console organization** — the one linked to your Claude plan, so Max's monthly API credits pay for it. Never a work key.
 - **Set a spend limit** in the Console, so the worst case is "the app stops answering".
 - **Never name it `ANTHROPIC_API_KEY`.** Claude Code always uses that variable when it is set, which would silently move your own Claude Code usage onto API billing. The server warns at start-up if it sees it.
-- **Rough cost** (estimates at current list prices, 2026-10): a junior message is about $0.001 on Haiku 5.5 or $0.02 on Sonnet 5.5; grading a session is about $0.04 on Sonnet 5.5. A full practice session is cents.
+- **Leave `ANTHROPIC_CUSTOM_HEADERS` unset** in the shell you start the app from: the SDK adds those headers to every request. (`ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_BASE_URL` are ignored by design.)
+- **Rough cost** (estimates at current list prices, 2026-10): a junior message is about $0.001 on Haiku 5.5 or $0.02 on Sonnet 5.5; grading a session is about $0.04 on Sonnet 5.5. An Amazon-style session costs cents. Meta-style sessions send the whole project with every message (up to ~50k tokens), so a long Meta session is about $0.30 on Haiku 5.5 but can reach several dollars on Sonnet 5.5.
 
 Guardrails in the code: one message in flight per session, at most 60 junior messages per session, one grading per session, capped output tokens, no automatic retry loops. Token usage is shown under each assistant message and on the report.
 

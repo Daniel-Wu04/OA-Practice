@@ -146,7 +146,7 @@ Layout: `shared/src/scenario.ts` → `SCENARIO_LAYOUT`. Dependencies are install
 ## Runner
 
 - Command: `node <cwd>/node_modules/jest/bin/jest.js --ci --json --outputFile=<temp file> [testPaths…]`, run through `/bin/sh -c 'ulimit -t <cpuSeconds>; exec …'` with `cwd`.
-- **Environment:** pass only `PATH`, `HOME`, `NODE_ENV=test`, `CI=true`. Never pass anything else through — in particular no `PRACTICE_*` or `ANTHROPIC_*` variables.
+- **Environment:** pass only `PATH`, `HOME`, `NODE_ENV=test`, `CI=true`, `FORCE_COLOR=0`. Never pass anything else through — in particular no `PRACTICE_*` or `ANTHROPIC_*` variables.
 - Spawn detached; on timeout kill the process group (`process.kill(-pid, 'SIGKILL')`) and return `timedOut: true`.
 - A test file that fails to load becomes a `SuiteError` (Jest reports a failed file with no assertion results).
 

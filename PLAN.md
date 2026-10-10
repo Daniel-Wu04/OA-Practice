@@ -33,6 +33,8 @@ This section is the one home for rulings. Other docs point here.
 | D18 | **Monaco** approved, even though it is a heavy dependency. | Matches Amazon's browser VS Code. |
 | D19 | **Parallel build waves** (see Build waves) override the "one step at a time" rule for this project. | Daniel's call, 2026-10-10, to get to a usable app faster. |
 | D20 | The lead runs **all waves without a per-wave "go"** and dispatches reviews at its own judgement; it reports to Daniel when the system is complete or blocked. Still Daniel's: the junior model pick (M6) and every live API call (M8). | Daniel, 2026-10-10: "build everything, run review and checks as needed". |
+| D21 | Sonnet 5.5 / Opus 5.5 calls send the server-side refusal fallback (`fallbacks: 'default'`, beta). The log records which model actually answered. | Anthropic's API guidance for these models; a refusal then reroutes instead of failing. Daniel may drop it. |
+| D22 | Effort: junior `low`, grader `medium`. | Chat latency and cost for the junior; judgement depth for the grader. Confirmed or changed after the first live calls. |
 
 ## Architecture
 
@@ -142,6 +144,7 @@ Wave 1's size depends on Daniel's plan tier (Q5): the full wave on Max; about 4 
 ## Dependencies to approve
 
 - **App:** `express`, `react`, `react-dom`, `vite`, `@vitejs/plugin-react`, `typescript`, `tsx`, `vitest`, `supertest`, `@monaco-editor/react` (heavy: Monaco is several MB).
+- **Also installed during the build:** `diff` (jsdiff — server and web), `react-markdown`, `jsdom`, `@testing-library/react` / `user-event` / `jest-dom`, and at M8 `@anthropic-ai/sdk`.
 - **Scenario repos:** `express`, `jest`, `supertest`.
 - **M8:** `@anthropic-ai/sdk`.
 
