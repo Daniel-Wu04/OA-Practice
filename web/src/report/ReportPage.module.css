@@ -1,0 +1,203 @@
+.page {
+  padding: 24px;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.page h2 {
+  margin: 32px 0 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.header h1 {
+  margin: 0 0 4px;
+}
+
+.headline {
+  margin: 8px 0 0;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* Planted bugs */
+.flawList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.flaw {
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: 4px;
+}
+
+.flawCaught {
+  border-left-color: var(--success);
+}
+
+.flawAvoided {
+  border-left-color: var(--accent);
+}
+
+.flawShipped {
+  border-color: var(--danger);
+  border-left-color: var(--danger);
+  color: var(--danger);
+}
+
+/* Explain check */
+.explainForm {
+  display: grid;
+  gap: 16px;
+}
+
+.explainBlock {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.blockHeading {
+  margin: 0;
+  font-size: 14px;
+}
+
+.code {
+  margin: 0;
+  padding: 8px 12px;
+  overflow: auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.explainBlock textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 8px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+}
+
+.answer {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+/* Metrics */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.groupHeading {
+  padding-top: 14px;
+  color: var(--accent);
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.rowLabel {
+  font-weight: 400;
+}
+
+.statusOk,
+.statusFlag {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 11px;
+  cursor: help;
+}
+
+.statusOk {
+  color: var(--success);
+}
+
+.statusFlag {
+  color: var(--danger);
+}
+
+/* Grader report */
+.dimensionGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.dimensionCard {
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.dimensionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dimensionHead h4 {
+  margin: 0;
+}
+
+.score {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.evidenceList {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.evidence {
+  margin: 4px 0;
+}
+
+.hardFlags {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.hardFlag {
+  padding: 10px 12px;
+  border: 2px solid var(--danger);
+  border-radius: 4px;
+  color: var(--danger);
+}
