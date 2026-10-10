@@ -118,6 +118,8 @@ export interface JuniorPanelProps {
   modelLabel: string;
   /** Amazon profile: true (Apply button). Meta profile: false (copy only). */
   showApply: boolean;
+  /** Optional one-line note under the header, e.g. "Sees the whole project" (Meta profile). */
+  contextNote?: string;
   onSend: (text: string, contextFiles: string[]) => void;
   onApply: (block: AiBlockRef) => void;
   onCopy: (block: AiBlockRef) => void;

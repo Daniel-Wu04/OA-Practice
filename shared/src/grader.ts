@@ -69,4 +69,9 @@ export interface ExplainBlock {
   startLine: number;
   endLine: number;
   code: string;
+  /**
+   * Set on interviewer-style probes (Meta profile), which ask a question instead of pointing at code.
+   * Probes have blockId `probe:<name>`, empty `path`/`code`, and line numbers 0.
+   */
+  question?: string;
 }
