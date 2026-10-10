@@ -1,8 +1,8 @@
 import type { GradeResponse, GraderReport, SessionSummary } from '@lp/shared';
 import { gradeSession, GraderOutputError, type GraderInput } from '../grader/judge';
-import { selectExplainBlocks } from '../grader/metrics';
 import { ProviderError } from '../providers';
 import { conflict, PracticeError } from './errors';
+import { explainBlocksFor } from './explain';
 import { exclusive, gradeKey } from './inflight';
 import { buildMetricsInput } from './metricsInput';
 import { loadScenarioById, readNotes } from './scenario';
@@ -34,7 +34,7 @@ async function buildGraderInput(services: PracticeServices, summary: SessionSumm
     finalFiles: input.finalFiles,
     referenceFiles: input.referenceFiles,
     // Unanswered blocks are left out.
-    explain: selectExplainBlocks(input).flatMap((block) => {
+    explain: explainBlocksFor(summary.profile, input).flatMap((block) => {
       const answer = answers?.[block.blockId];
       return answer === undefined ? [] : [{ block, answer }];
     }),

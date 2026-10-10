@@ -1,6 +1,6 @@
 import type { ClientEvent, ExplainBlock, ReportResponse, SessionSummary } from '@lp/shared';
-import { selectExplainBlocks } from '../grader/metrics';
 import { badRequest, conflict, isRecord } from './errors';
+import { explainBlocksFor } from './explain';
 import { buildMetricsInput } from './metricsInput';
 import { loadScenarioById } from './scenario';
 import type { PracticeServices } from './services';
@@ -19,7 +19,7 @@ async function buildReport(
 ): Promise<{ report: ReportResponse; blocks: Map<string, ExplainBlock> }> {
   const scenario = await loadScenarioById(services.scenariosDir, summary.scenarioId);
   const input = await buildMetricsInput(services, summary.sessionId, scenario);
-  const explainBlocks = selectExplainBlocks(input);
+  const explainBlocks = explainBlocksFor(summary.profile, input);
   const report: ReportResponse = {
     summary,
     explainBlocks,

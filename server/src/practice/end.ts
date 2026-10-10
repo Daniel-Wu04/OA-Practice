@@ -9,9 +9,10 @@ import type {
   SessionSummary,
   TestRunResult,
 } from '@lp/shared';
-import { computeFlawOutcomes, computeMetrics, selectExplainBlocks } from '../grader/metrics';
+import { computeFlawOutcomes, computeMetrics } from '../grader/metrics';
 import { prepareFinalRun, type LoadedScenario } from '../scenarios';
 import { badRequest, isRecord } from './errors';
+import { explainBlocksFor } from './explain';
 import { endKey, once, settled, testsKey } from './inflight';
 import { buildMetricsInput } from './metricsInput';
 import { loadScenarioById } from './scenario';
@@ -64,7 +65,7 @@ export function endSession(services: PracticeServices, sessionId: string, body: 
     const scenario = await loadScenarioById(services.scenariosDir, summary.scenarioId);
     if (summary.status !== 'active') {
       const input = await buildMetricsInput(services, sessionId, scenario);
-      return { summary, explainBlocks: selectExplainBlocks(input) };
+      return { summary, explainBlocks: explainBlocksFor(scenario.manifest.profile, input) };
     }
 
     await settled(services, testsKey(sessionId)); // let a visible run that already started log first
@@ -88,6 +89,6 @@ export function endSession(services: PracticeServices, sessionId: string, body: 
       flawOutcomes: computeFlawOutcomes(input),
     };
     await store.writeSummary(ended);
-    return { summary: ended, explainBlocks: selectExplainBlocks(input) };
+    return { summary: ended, explainBlocks: explainBlocksFor(scenario.manifest.profile, input) };
   });
 }

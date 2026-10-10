@@ -1,8 +1,10 @@
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import type {
   ChatMessage,
   CompletionResult,
   JuniorMessageView,
+  ScenarioManifest,
   SendJuniorMessageResponse,
   SessionEvent,
   SessionEventOf,
@@ -10,6 +12,7 @@ import type {
 import { extractCodeBlocks, maybeInjectFlaw } from '../junior/flaws';
 import { buildJuniorRequest } from '../junior/request';
 import { ProviderError } from '../providers/errors';
+import { listFiles } from '../scenarios';
 import { badRequest, conflict, isRecord, PracticeError } from './errors';
 import { exclusive, juniorKey } from './inflight';
 import { resolveFile, type ResolvedFile } from './paths';
@@ -22,6 +25,10 @@ const MAX_CONTEXT_FILES = 10;
 /** Runaway guard (PLAN.md → Model usage): prompts per session. */
 const MAX_PROMPTS = 60;
 const PROVIDER_TIMEOUT_MS = 120_000;
+/** Meta profile: an untagged file longer than this many characters is not sent. */
+const MAX_AUTO_FILE_CHARS = 40_000;
+/** Meta profile: no more untagged files are added once the files sent total this many characters. */
+const MAX_AUTO_CONTEXT_CHARS = 200_000;
 
 function promptView(event: SessionEventOf<'ai_prompt'>): JuniorMessageView {
   return { messageId: event.messageId, role: 'user', text: event.text, at: event.at, contextFiles: event.contextFiles };
@@ -84,6 +91,36 @@ function uniqueByPath(files: ResolvedFile[]): ResolvedFile[] {
   });
 }
 
+interface ContextFile {
+  path: string;
+  content: string;
+}
+
+/**
+ * Meta profile: every workspace file the candidate did not tag, in path order. The listing already leaves
+ * out node_modules, dotfiles and package-lock.json. Skips data/ and files over MAX_AUTO_FILE_CHARS, and
+ * stops once the files sent (tagged ones included) reach MAX_AUTO_CONTEXT_CHARS.
+ */
+async function untaggedWorkspaceFiles(
+  workspace: string,
+  manifest: ScenarioManifest,
+  tagged: ContextFile[],
+): Promise<ContextFile[]> {
+  const taggedPaths = new Set(tagged.map((f) => f.path));
+  let total = tagged.reduce((sum, f) => sum + f.content.length, 0);
+  const extra: ContextFile[] = [];
+  for (const entry of await listFiles(workspace, manifest)) {
+    if (total >= MAX_AUTO_CONTEXT_CHARS) break;
+    if (taggedPaths.has(entry.path) || entry.path.startsWith('data/')) continue;
+    const text = await fs.readFile(path.join(workspace, entry.path), 'utf8');
+    if (text.length > MAX_AUTO_FILE_CHARS) continue;
+    const content = stripTrailingNewlines(text);
+    extra.push({ path: entry.path, content });
+    total += content.length;
+  }
+  return extra;
+}
+
 /**
  * Logs the prompt, asks the provider, injects a flaw when the session is unreliable, logs the response.
  * Flaw details go only to flaws.json. One message per session at a time.
@@ -112,12 +149,15 @@ export function sendJuniorMessage(
     }
 
     const n = prompts.length + 1;
-    const contextFiles = await Promise.all(
+    const tagged = await Promise.all(
       uniqueByPath(files).map(async (f) => ({
         path: f.rel,
         content: stripTrailingNewlines(await fs.readFile(f.abs, 'utf8')),
       })),
     );
+    // Meta: the interviewer's assistant sees the whole project, tagged files first.
+    const contextFiles =
+      manifest.profile === 'meta' ? [...tagged, ...(await untaggedWorkspaceFiles(workspace, manifest, tagged))] : tagged;
     const request = buildJuniorRequest({
       profile: manifest.profile,
       model: summary.settings.juniorModel,

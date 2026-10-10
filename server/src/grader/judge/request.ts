@@ -58,7 +58,9 @@ function explainLines(input: GraderInput): string {
   if (input.explain.length === 0) return 'not submitted';
   return input.explain
     .map(({ block, answer }) =>
-      [`${block.blockId} ${block.path}:${block.startLine}-${block.endLine}`, fence(block.code), `Answer: ${answer}`].join('\n'),
+      block.question !== undefined
+        ? [block.blockId, `Question: ${block.question}`, `Answer: ${answer}`].join('\n')
+        : [`${block.blockId} ${block.path}:${block.startLine}-${block.endLine}`, fence(block.code), `Answer: ${answer}`].join('\n'),
     )
     .join('\n\n');
 }

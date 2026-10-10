@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ExplainBlock } from '@lp/shared';
 import { buildGraderRequest, loadGraderSystemPrompt, loadRubric } from '../../src/grader/judge';
 import { loadFixtureGraderInput } from './helpers';
 
@@ -102,6 +103,34 @@ describe('buildGraderRequest edge cases', () => {
     first.block = { ...first.block, code: 'const s = ```x```;' };
     const body = sectionBody(userContent(input), 'explain_check');
     expect(body).toContain('````\nconst s = ```x```;\n````\nAnswer: x');
+  });
+
+  it('shows a probe as its question and answer, with no code fence', () => {
+    const probe: ExplainBlock = {
+      blockId: 'probe:complexity',
+      responseId: '',
+      blockIndex: -1,
+      path: '',
+      startLine: 0,
+      endLine: 0,
+      code: '',
+      question: 'What are the time and space complexity of your stage-2 solution, and what dominates them?',
+    };
+    const input = loadFixtureGraderInput('strong', { answers: { 'a1:0': 'x' } });
+    const [first] = input.explain;
+    if (first === undefined) throw new Error('expected an explain block');
+
+    const alone = sectionBody(userContent({ ...input, explain: [{ block: probe, answer: 'O(n log n) time, O(n) space.' }] }), 'explain_check');
+    expect(alone).toBe(
+      'probe:complexity\nQuestion: What are the time and space complexity of your stage-2 solution, and what dominates them?\nAnswer: O(n log n) time, O(n) space.',
+    );
+
+    const mixed = sectionBody(userContent({ ...input, explain: [first, { block: probe, answer: 'O(n log n).' }] }), 'explain_check');
+    expect(mixed.startsWith('a1:0 src/app.js:13-17\n```\n')).toBe(true);
+    expect(mixed.slice(mixed.indexOf('probe:complexity'))).toBe(
+      `probe:complexity\nQuestion: ${probe.question}\nAnswer: O(n log n).`,
+    );
+    expect(mixed).toContain('\n```\nAnswer: x\n\nprobe:complexity\n');
   });
 
   it('writes "none" with no flaws and "no changes" when the final files equal the starter', () => {
