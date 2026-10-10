@@ -178,8 +178,12 @@ export function sendJuniorMessage(
       result = await services.provider.complete(request, AbortSignal.timeout(PROVIDER_TIMEOUT_MS));
     } catch (err) {
       // The prompt stays logged; no response is made up.
-      const status = err instanceof ProviderError ? err.status : 502;
-      throw new PracticeError(status, `The assistant could not answer: ${(err as Error).message}`);
+      // A ProviderError message is a fixed, user-safe string; anything else may quote the upstream, so it stays on the server.
+      if (err instanceof ProviderError) {
+        throw new PracticeError(err.status, `The assistant could not answer: ${err.message}`);
+      }
+      console.error('Junior provider call failed:', err);
+      throw new PracticeError(502, 'The assistant could not answer');
     }
 
     const responseId = `a${n}`;

@@ -145,6 +145,35 @@ describe('runTests limits', () => {
   );
 
   it(
+    'reaps a grandchild that a test left running after a normal finish',
+    async () => {
+      const cwd = await toyCopy(['starter'], {
+        'tests/straggler.test.js': [
+          "const { spawn } = require('child_process');",
+          "test('leaves a process behind', () => {",
+          "  spawn('sleep', ['283'], { stdio: 'ignore' }).unref();",
+          '});',
+          '',
+        ].join('\n'),
+      });
+      try {
+        const result = await runTests({ cwd, testRunner: 'jest', testPaths: ['tests/straggler.test.js'] });
+        expect(result).toMatchObject({ completed: true, timedOut: false, passed: 1, total: 1 });
+        // SIGKILL is delivered at once, but the process table may take a moment to drop the entry.
+        let left = processesMentioning('sleep 283');
+        for (let i = 0; i < 10 && left !== ''; i += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          left = processesMentioning('sleep 283');
+        }
+        expect(left).toBe('');
+      } finally {
+        spawnSync('pkill', ['-f', 'sleep 283']); // never leave it running if the assertion failed
+      }
+    },
+    RUN_TIMEOUT,
+  );
+
+  it(
     'kills a busy loop with the CPU limit before the timeout',
     async () => {
       const cwd = await toyCopy(['starter'], { 'tests/spin.test.js': SPIN_TEST });

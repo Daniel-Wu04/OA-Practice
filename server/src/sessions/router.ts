@@ -2,6 +2,7 @@ import express, { type Request, type Router } from 'express';
 import type { AppendEventsResponse, ClientEvent, ListSessionsResponse } from '@lp/shared';
 import type { AppContext } from '../context';
 import {
+  appendClientEvents,
   createSession,
   endSession,
   getSessionView,
@@ -71,7 +72,7 @@ export function sessionsRouter(ctx: AppContext): Router {
         return;
       }
       const id = sessionId(req);
-      const stored = await store.appendClient(id, events as ClientEvent[]);
+      const stored = await appendClientEvents(services, id, events as ClientEvent[]);
       const last = stored.at(-1) ?? (await store.readEvents(id)).at(-1);
       const body: AppendEventsResponse = { accepted: stored.length, lastSeq: last?.seq ?? 0 };
       res.json(body);

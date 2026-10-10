@@ -5,6 +5,7 @@ export { getSessionView } from './view';
 export { readSessionFile, saveSessionFile } from './files';
 export { runSessionTests } from './tests';
 export { endSession } from './end';
+export { appendClientEvents } from './events';
 export { listJuniorMessages, sendJuniorMessage } from './junior';
 export { getReport, submitExplain } from './report';
 export { gradeEndedSession } from './grade';

@@ -13,7 +13,7 @@ import { computeFlawOutcomes, computeMetrics } from '../grader/metrics';
 import { prepareFinalRun, type LoadedScenario } from '../scenarios';
 import { badRequest, isRecord } from './errors';
 import { explainBlocksFor } from './explain';
-import { endKey, once, settled, testsKey } from './inflight';
+import { endKey, juniorKey, once, settled, testsKey } from './inflight';
 import { buildMetricsInput } from './metricsInput';
 import { loadScenarioById } from './scenario';
 import type { PracticeServices } from './services';
@@ -69,6 +69,7 @@ export function endSession(services: PracticeServices, sessionId: string, body: 
     }
 
     await settled(services, testsKey(sessionId)); // let a visible run that already started log first
+    await settled(services, juniorKey(sessionId)); // and an answer already being generated
     const finalStartedAt = services.now();
     const final = await finalRun(services, workspaceDir(services, sessionId), scenario);
     const before = await store.readEvents(sessionId);

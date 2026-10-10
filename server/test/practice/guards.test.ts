@@ -1,5 +1,6 @@
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { TestRunResult } from '@lp/shared';
 import { FakeProvider } from '../../src/providers';
 import { addToy, assertToyInstalled, createSession, eventsOf, makeApp, REPLY, removeTmpDirs, RUN_TIMEOUT } from './helpers';
 
@@ -7,6 +8,22 @@ beforeAll(assertToyInstalled);
 afterAll(removeTmpDirs);
 
 const statuses = (responses: { status: number }[]) => responses.map((r) => r.status).sort();
+
+/** The final run is stubbed in the tests below: they are about ordering and guards, not Jest. */
+const FINAL_RUN: TestRunResult = {
+  completed: true,
+  timedOut: false,
+  passed: 5,
+  failed: 2,
+  skipped: 0,
+  total: 7,
+  durationMs: 12,
+  tests: [],
+  suiteErrors: [],
+  output: '',
+};
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 describe('one at a time per session', () => {
   it(
@@ -87,20 +104,86 @@ describe('junior guards', () => {
     expect((await send({ text: 'x'.repeat(8_000), contextFiles: Array(10).fill('src/app.js') })).status).toBe(200);
   });
 
-  it('answers a provider failure with 502 and keeps the prompt logged', async () => {
+  it('answers a provider failure with 502, a fixed message, and keeps the prompt logged', async () => {
+    const upstream = new Error('upstream down: secret detail');
     const failing = new FakeProvider(() => {
-      throw new Error('upstream down');
+      throw upstream;
     });
     const test = await makeApp(failing);
     const { app } = test;
     const id = (await createSession(app)).summary.sessionId;
-    const res = await request(app).post(`/api/junior/${id}/messages`).send({ text: 'Hi', contextFiles: [] });
-    expect(res.status).toBe(502);
-    expect(res.body.error).toMatch(/upstream down/);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const res = await request(app).post(`/api/junior/${id}/messages`).send({ text: 'Hi', contextFiles: [] });
+      expect(res.status).toBe(502);
+      expect(res.body).toEqual({ error: 'The assistant could not answer' });
+      // The original error is kept server-side only.
+      expect(logged.mock.calls.flat()).toContain(upstream);
+    } finally {
+      logged.mockRestore();
+    }
     const events = await eventsOf(test, id);
     expect(events.filter((e) => e.type === 'ai_prompt')).toHaveLength(1);
     expect(events.some((e) => e.type === 'ai_response')).toBe(false);
     expect((await request(app).get(`/api/junior/${id}/messages`)).body).toHaveLength(1);
+  });
+});
+
+describe('ending a session', () => {
+  it('waits for a junior reply that is already being generated', async () => {
+    const test = await makeApp(new FakeProvider([REPLY], { latencyMs: 400 }));
+    const { app, provider, services } = test;
+    services.runTests = async () => FINAL_RUN;
+    const id = (await createSession(app)).summary.sessionId;
+
+    const reply = request(app)
+      .post(`/api/junior/${id}/messages`)
+      .send({ text: 'Hello?', contextFiles: [] })
+      .then((res) => res);
+    while (provider.calls.length === 0) await sleep(5); // the prompt is logged and the model call is under way
+    const end = await request(app).post(`/api/sessions/${id}/end`).send({ reason: 'submitted' });
+    const answered = await reply;
+
+    expect(end.status, JSON.stringify(end.body)).toBe(200);
+    expect(answered.status, JSON.stringify(answered.body)).toBe(200);
+    const types = (await eventsOf(test, id)).map((e) => e.type);
+    expect(types.indexOf('ai_response')).toBeGreaterThan(-1);
+    expect(types.indexOf('ai_response')).toBeLessThan(types.indexOf('session_end'));
+  });
+
+  it('refuses client events with 409 during the final run, and does not count them', async () => {
+    const test = await makeApp();
+    const { app, services } = test;
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let started = () => {};
+    const finalRunStarted = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    services.runTests = async () => {
+      started();
+      await gate;
+      return FINAL_RUN;
+    };
+    const id = (await createSession(app)).summary.sessionId;
+
+    const end = request(app)
+      .post(`/api/sessions/${id}/end`)
+      .send({ reason: 'submitted' })
+      .then((res) => res);
+    await finalRunStarted;
+    const note = { type: 'note', text: 'too late', at: new Date().toISOString() };
+    const refused = await request(app).post(`/api/sessions/${id}/events`).send({ events: [note] });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error).toMatch(/is ending/);
+
+    release();
+    const ended = await end;
+    expect(ended.status, JSON.stringify(ended.body)).toBe(200);
+    expect(ended.body.summary.metrics.noteCount).toBe(0);
+    expect((await eventsOf(test, id)).some((e) => e.type === 'note')).toBe(false);
   });
 });
 

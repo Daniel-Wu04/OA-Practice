@@ -23,7 +23,8 @@ export interface DetachedResult {
 /**
  * Runs a command as the leader of its own process group. On timeout the whole
  * group is SIGKILLed, so grandchildren (e.g. a test's spawned server) die too.
- * Never rejects.
+ * When the run finishes for any reason the group is SIGKILLed again, which reaps
+ * stragglers the leader left behind. Never rejects.
  */
 export function runDetached(cmd: DetachedCommand): Promise<DetachedResult> {
   return new Promise((resolve) => {
@@ -64,6 +65,7 @@ export function runDetached(cmd: DetachedCommand): Promise<DetachedResult> {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      killGroup(child.pid); // the leader is gone by now; this only reaps descendants it left behind
       const result: DetachedResult = {
         stdout: stdout.slice(-cmd.maxBufferChars),
         stderr: stderr.slice(-cmd.maxBufferChars),
