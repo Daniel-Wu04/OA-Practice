@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ExplainBlock, SessionSummary } from '@lp/shared';
+import type { ExplainBlock, GraderReport, SessionSummary } from '@lp/shared';
 import type { ReportPageProps } from '../contracts';
 import { ReportPage } from './ReportPage';
 import { formatDateTime } from './format';
@@ -167,6 +167,23 @@ describe('ReportPage grader report (strong fixture)', () => {
   });
 });
 
+describe('ReportPage grader usage line', () => {
+  const withUsage = (usage: GraderReport['usage']) => ({
+    ...strong,
+    summary: { ...strong.summary, report: { ...strong.summary.report!, model: 'claude-opus-4-5', usage } },
+  });
+
+  it('says which model graded and how many tokens it used', () => {
+    renderReport(withUsage({ inputTokens: 12_345, outputTokens: 987 }));
+    expect(screen.getByText('Graded by claude-opus-4-5 · 12.3k in · 987 out tokens')).toBeInTheDocument();
+  });
+
+  it('is left out when the report has no usage', () => {
+    renderReport(withUsage(undefined));
+    expect(screen.queryByText(/Graded by/)).not.toBeInTheDocument();
+  });
+});
+
 describe('ReportPage (weak fixture)', () => {
   it('shows the outcome and flags the weak metrics', () => {
     renderReport(weak);
@@ -297,13 +314,75 @@ describe('ReportPage explain check', () => {
   });
 });
 
+describe('ReportPage explain check with interviewer probes', () => {
+  const probe: ExplainBlock = {
+    blockId: 'probe:rollback',
+    responseId: '',
+    blockIndex: 0,
+    path: '',
+    startLine: 0,
+    endLine: 0,
+    code: '',
+    question: 'How would you roll this change back safely?',
+  };
+  const codeBlock = blocks[0]!;
+
+  it('shows the question as the prompt, with no path, lines or code, and the same textarea', () => {
+    renderReport(strong, { explainBlocks: [probe] });
+    const section = screen.getByRole('region', { name: 'Explain check' });
+    const field = within(section).getByLabelText('How would you roll this change back safely?');
+    expect(field.tagName).toBe('TEXTAREA');
+    expect(field).toBeRequired();
+    expect(section.querySelector('pre')).toBeNull();
+    expect(within(section).queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
+    expect(within(section).queryByText(/lines/)).not.toBeInTheDocument();
+    expect(within(section).queryByLabelText('Explain what this code does and why it is correct')).not.toBeInTheDocument();
+  });
+
+  it('keeps the code view for code blocks beside a probe', () => {
+    renderReport(strong, { explainBlocks: [codeBlock, probe] });
+    const section = screen.getByRole('region', { name: 'Explain check' });
+    expect(section.querySelectorAll('pre')).toHaveLength(1);
+    expect(within(section).getByText('src/app.js')).toBeInTheDocument();
+    expect(within(section).getAllByRole('textbox')).toHaveLength(2);
+    expect(within(section).getByLabelText('Explain what this code does and why it is correct')).toBeInTheDocument();
+    expect(within(section).getByLabelText('How would you roll this change back safely?')).toBeInTheDocument();
+  });
+
+  it('submits a probe answer keyed by its probe block id', async () => {
+    const { onSubmitExplain } = renderReport(strong, { explainBlocks: [codeBlock, probe] });
+    const submit = screen.getByRole('button', { name: 'Submit explanations' });
+    await userEvent.type(screen.getByLabelText('Explain what this code does and why it is correct'), 'It guards the lookup.');
+    expect(submit).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('How would you roll this change back safely?'), ' Revert the commit. ');
+    await userEvent.click(submit);
+    expect(onSubmitExplain).toHaveBeenCalledExactlyOnceWith([
+      { blockId: 'a1:0', answer: 'It guards the lookup.' },
+      { blockId: 'probe:rollback', answer: 'Revert the commit.' },
+    ]);
+  });
+
+  it('shows the question and the answer read-only once submitted', () => {
+    renderReport(strong, {
+      explainBlocks: [probe],
+      explainAnswers: { 'probe:rollback': 'Revert the commit.' },
+    });
+    const section = screen.getByRole('region', { name: 'Explain check' });
+    expect(within(section).getByText('How would you roll this change back safely?')).toBeInTheDocument();
+    expect(within(section).getByText('Your answer')).toBeInTheDocument();
+    expect(within(section).getByText('Revert the commit.')).toBeInTheDocument();
+    expect(within(section).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(section.querySelector('pre')).toBeNull();
+  });
+});
+
 describe('ReportPage without a grader report', () => {
   const ungraded = { ...strong, summary: { ...strong.summary, status: 'ended' as const, report: undefined } };
 
   it('says Not graded yet and notes M7 when onGrade is absent', () => {
     renderReport(ungraded);
     expect(screen.getByText('Not graded yet.')).toBeInTheDocument();
-    expect(screen.getByText('Grading arrives in M7.')).toBeInTheDocument();
+    expect(screen.getByText('AI grading needs the API provider — see the README. Your metrics above are already computed.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Grade this session/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('article')).not.toBeInTheDocument();
   });
@@ -311,7 +390,7 @@ describe('ReportPage without a grader report', () => {
   it('shows a Grade button only when onGrade is provided', async () => {
     const onGrade = vi.fn();
     renderReport(ungraded, { onGrade });
-    expect(screen.queryByText('Grading arrives in M7.')).not.toBeInTheDocument();
+    expect(screen.queryByText('AI grading needs the API provider — see the README. Your metrics above are already computed.')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Grade this session' }));
     expect(onGrade).toHaveBeenCalledOnce();
   });
@@ -320,6 +399,12 @@ describe('ReportPage without a grader report', () => {
     renderReport(ungraded, { onGrade: vi.fn(), grading: true });
     const button = screen.getByRole('button', { name: 'Grading…' });
     expect(button).toBeDisabled();
+    expect(screen.getByText('Grading… this can take a few minutes')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Grade this session' })).not.toBeInTheDocument();
+  });
+
+  it('does not show the wait note when not grading', () => {
+    renderReport(ungraded, { onGrade: vi.fn() });
+    expect(screen.queryByText(/this can take a few minutes/)).not.toBeInTheDocument();
   });
 });

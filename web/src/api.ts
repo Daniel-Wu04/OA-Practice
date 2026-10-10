@@ -7,6 +7,7 @@ import type {
   EndSessionRequest,
   EndSessionResponse,
   FileContentResponse,
+  GradeResponse,
   ListJuniorMessagesResponse,
   ListScenariosResponse,
   ListSessionsResponse,
@@ -136,4 +137,9 @@ export function getReport(sessionId: string): Promise<ReportResponse> {
 export async function submitExplain(sessionId: string, answers: SubmitExplainRequest['answers']): Promise<void> {
   const body: SubmitExplainRequest = { answers };
   await request<unknown>('POST', `/api/grader/${enc(sessionId)}/explain`, body);
+}
+
+/** Grading calls the model and can take a few minutes; the server answers 409, 501, 502 or 503 on problems. */
+export function gradeSession(sessionId: string): Promise<GradeResponse> {
+  return request('POST', `/api/grader/${enc(sessionId)}/grade`);
 }

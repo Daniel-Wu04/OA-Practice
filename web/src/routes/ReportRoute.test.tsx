@@ -4,11 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExplainBlock, ReportResponse } from '@lp/shared';
 import { strong } from '../report/testData';
 import { ReportRoute } from './ReportRoute';
-import { mockFetch, resetLocation } from './testUtils';
+import { deferred, mockFetch, resetLocation } from './testUtils';
+import type { Reply } from './testUtils';
 
 const ID = strong.summary.sessionId;
 const REPORT = `/api/grader/${ID}/report`;
 const EXPLAIN = `/api/grader/${ID}/explain`;
+const GRADE = `/api/grader/${ID}/grade`;
 
 const block: ExplainBlock = {
   blockId: 'a1:0',
@@ -96,5 +98,73 @@ describe('ReportRoute', () => {
     routes[`GET ${REPORT}`] = { body: report() };
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Toy: tasks API' })).toBeInTheDocument();
+  });
+});
+
+describe('ReportRoute grading', () => {
+  const ungraded = (overrides: Partial<ReportResponse> = {}) =>
+    report({ summary: { ...strong.summary, report: undefined }, gradingAvailable: true, ...overrides });
+  const graded = () => report({ gradingAvailable: true });
+
+  it('shows the Grade button only when grading is available', async () => {
+    const { routes } = mockFetch({ [`GET ${REPORT}`]: { body: ungraded({ gradingAvailable: false }) } });
+    const { unmount } = render(<ReportRoute sessionId={ID} />);
+    expect(await screen.findByText('Not graded yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Grade/ })).not.toBeInTheDocument();
+    unmount();
+
+    routes[`GET ${REPORT}`] = { body: ungraded({ gradingAvailable: undefined }) };
+    const second = render(<ReportRoute sessionId={ID} />);
+    expect(await screen.findByText('Not graded yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Grade/ })).not.toBeInTheDocument();
+    second.unmount();
+
+    routes[`GET ${REPORT}`] = { body: ungraded() };
+    render(<ReportRoute sessionId={ID} />);
+    expect(await screen.findByRole('button', { name: 'Grade this session' })).toBeEnabled();
+  });
+
+  it('shows the grading state while the call runs, then re-fetches and shows the graded report', async () => {
+    const grade = deferred<Reply>();
+    const { calls, callsTo, routes } = mockFetch({
+      [`GET ${REPORT}`]: { body: ungraded() },
+      [`POST ${GRADE}`]: () => grade.promise,
+    });
+    const user = userEvent.setup();
+    render(<ReportRoute sessionId={ID} />);
+    await user.click(await screen.findByRole('button', { name: 'Grade this session' }));
+
+    expect(screen.getByRole('button', { name: 'Grading…' })).toBeDisabled();
+    expect(screen.getByText('Grading… this can take a few minutes')).toBeInTheDocument();
+    expect(callsTo('POST', GRADE)).toHaveLength(1);
+    expect(callsTo('GET', REPORT)).toHaveLength(1);
+
+    routes[`GET ${REPORT}`] = { body: graded() };
+    grade.resolve({ body: { summary: strong.summary } });
+
+    expect(await screen.findAllByRole('article')).toHaveLength(5);
+    expect(screen.queryByText('Not graded yet.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/this can take a few minutes/)).not.toBeInTheDocument();
+    expect(callsTo('GET', REPORT)).toHaveLength(2);
+    expect(callsTo('POST', GRADE)).toHaveLength(1);
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([`GET ${REPORT}`, `POST ${GRADE}`, `GET ${REPORT}`]);
+  });
+
+  it('toasts the server message when grading fails and lets the candidate try again', async () => {
+    const { callsTo } = mockFetch({
+      [`GET ${REPORT}`]: { body: ungraded() },
+      [`POST ${GRADE}`]: { status: 502, body: { error: 'The model provider returned an error' } },
+    });
+    const user = userEvent.setup();
+    render(<ReportRoute sessionId={ID} />);
+    await user.click(await screen.findByRole('button', { name: 'Grade this session' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The model provider returned an error');
+    expect(screen.getByRole('button', { name: 'Grade this session' })).toBeEnabled();
+    expect(screen.getByText('Not graded yet.')).toBeInTheDocument();
+    expect(callsTo('GET', REPORT)).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: 'Grade this session' }));
+    await waitFor(() => expect(callsTo('POST', GRADE)).toHaveLength(2));
   });
 });

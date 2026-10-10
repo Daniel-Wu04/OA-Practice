@@ -138,12 +138,25 @@ a {
   cursor: pointer;
 }
 
-.session-submit:disabled {
+.session-run {
+  flex: none;
+  padding: 4px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.session-submit:disabled,
+.session-run:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
 .session-submit:focus-visible,
+.session-run:focus-visible,
 .session-tab:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;

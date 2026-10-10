@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { RUBRIC_DIMENSIONS } from '@lp/shared';
 import type { DimensionResult, GraderReport, SessionEvent } from '@lp/shared';
+import { formatTokenUsage } from '../ui/usage';
 import { summarizeEvent } from './eventSummary';
 import { formatDuration } from './format';
 import { DIMENSION_LABELS, HARD_FLAG_LABELS } from './labels';
@@ -53,11 +54,18 @@ export function GraderSection({
       <div>
         <p>Not graded yet.</p>
         {onGrade ? (
-          <button type="button" disabled={grading} onClick={onGrade}>
-            {grading ? 'Grading…' : 'Grade this session'}
-          </button>
+          <>
+            <button type="button" disabled={grading} onClick={onGrade}>
+              {grading ? 'Grading…' : 'Grade this session'}
+            </button>
+            {grading && (
+              <p role="status" className={styles.muted}>
+                Grading… this can take a few minutes
+              </p>
+            )}
+          </>
         ) : (
-          <p className={styles.muted}>Grading arrives in M7.</p>
+          <p className={styles.muted}>AI grading needs the API provider — see the README. Your metrics above are already computed.</p>
         )}
       </div>
     );
@@ -68,6 +76,9 @@ export function GraderSection({
 
   return (
     <div>
+      {report.usage && (
+        <p className={styles.muted}>{`Graded by ${report.model} · ${formatTokenUsage(report.usage)}`}</p>
+      )}
       <div className={styles.dimensionGrid}>
         {[...report.dimensions].sort(byRubricOrder).map((result) => (
           <DimensionCard key={result.dimension} result={result} eventsBySeq={eventsBySeq} />

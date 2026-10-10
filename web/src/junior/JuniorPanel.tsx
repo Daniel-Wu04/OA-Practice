@@ -14,6 +14,7 @@ export function JuniorPanel({
   sending,
   modelLabel,
   showApply,
+  contextNote,
   onSend,
   onApply,
   onCopy,
@@ -64,6 +65,7 @@ export function JuniorPanel({
         <h2 className={styles.title}>Junior AI</h2>
         <span className={styles.model}>{modelLabel}</span>
       </header>
+      {contextNote && <p className={styles.contextNote}>{contextNote}</p>}
 
       <div
         ref={listRef}

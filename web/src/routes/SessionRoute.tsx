@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import type { JuniorMessageView, SessionView, TestRunResult } from '@lp/shared';
+import type { JuniorMessageView, ProfileId, SessionView, TestRunResult } from '@lp/shared';
 import type { AiBlockRef, ApplyRequest, ApplyResult, NoteView, StageInfo, WorkspaceHandle } from '../contracts';
 import {
   ApiError,
@@ -24,7 +24,12 @@ import { Workspace } from '../workspace';
 import { navigate, reportHash } from './navigate';
 
 export const SAVE_FAILED_MESSAGE = "Couldn't save your latest changes — try again";
+export const EVENTS_DROPPED_MESSAGE = "Some activity couldn't be logged";
 const AI_OFF_REASON = 'AI is off for this stage';
+const CONTEXT_NOTES: Record<ProfileId, string> = {
+  meta: 'Sees the whole project',
+  'amazon-oa': 'Sees only the files you attach',
+};
 
 type Tab = 'task' | 'tests';
 const TABS: { id: Tab; label: string }[] = [
@@ -44,6 +49,15 @@ function stageInfo(view: SessionView): StageInfo | undefined {
     description: stage.description,
     aiAllowed: stage.aiAllowed,
   };
+}
+
+/** The toast for a stage the candidate just got past, or null when the stage did not change. */
+function stageClearedMessage(previous: SessionView, next: SessionView): string | null {
+  if (next.currentStageId === previous.currentStageId) return null;
+  const cleared = previous.manifest.stages.findIndex((stage) => stage.id === previous.currentStageId);
+  const upcoming = next.manifest.stages.find((stage) => stage.id === next.currentStageId);
+  if (cleared < 0 || !upcoming) return null;
+  return `Stage ${cleared + 1} cleared — next: ${upcoming.title}`;
 }
 
 function aiBlocksOf(messages: JuniorMessageView[]): AiBlockRef[] {
@@ -78,9 +92,11 @@ function SessionScreen({
   const [tab, setTab] = useState<Tab>('task');
   const [ending, setEnding] = useState(false);
   const endingRef = useRef(false);
+  const [runningTests, setRunningTests] = useState(false);
+  const runningTestsRef = useRef(false);
   const workspaceRef = useRef<WorkspaceHandle>(null);
-  const queue = useEventQueue(sessionId);
   const { toasts, show: toast, dismiss } = useToasts();
+  const queue = useEventQueue(sessionId, () => toast(EVENTS_DROPPED_MESSAGE));
   const baseId = useId();
 
   const stage = stageInfo(view);
@@ -104,6 +120,7 @@ function SessionScreen({
   }
 
   async function refreshView() {
+    const previous = view;
     try {
       const next = await getSession(sessionId);
       if (next.summary.status !== 'active') {
@@ -111,19 +128,43 @@ function SessionScreen({
         return;
       }
       setView(next);
+      const cleared = stageClearedMessage(previous, next);
+      if (cleared) toast(cleared);
     } catch (error) {
       toast(`Couldn't refresh the session: ${errorMessage(error)}`);
     }
   }
 
+  /**
+   * Save, run the visible tests, show the result. Resolves null when the latest edits could not be
+   * saved first (already toasted); throws when the run itself fails.
+   */
+  async function runAndShowTests(): Promise<TestRunResult | null> {
+    runningTestsRef.current = true;
+    setRunningTests(true);
+    try {
+      if (!(await savedFirst())) return null;
+      const result = await runTests(sessionId);
+      setLastResult(result);
+      setTab('tests');
+      void refreshView();
+      return result;
+    } finally {
+      runningTestsRef.current = false;
+      setRunningTests(false);
+    }
+  }
+
   async function runVisibleTests(): Promise<TestRunResult> {
     // TestPanel shows a thrown error in its own banner.
-    if (!(await savedFirst())) throw new Error(SAVE_FAILED_MESSAGE);
-    const result = await runTests(sessionId);
-    setLastResult(result);
-    setTab('tests');
-    void refreshView();
+    const result = await runAndShowTests();
+    if (!result) throw new Error(SAVE_FAILED_MESSAGE);
     return result;
+  }
+
+  function runFromTopBar() {
+    if (runningTestsRef.current || endingRef.current) return;
+    void runAndShowTests().catch((error: unknown) => toast(errorMessage(error)));
   }
 
   async function sendToJunior(text: string, contextFiles: string[]) {
@@ -212,6 +253,9 @@ function SessionScreen({
           )}
           <span className="session-bar-spacer" />
           <Timer deadlineAt={summary.deadlineAt} onExpire={() => void end('timeout')} />
+          <button type="button" className="session-run" disabled={ending || runningTests} onClick={runFromTopBar}>
+            {runningTests ? 'Running…' : 'Run tests'}
+          </button>
           <button type="button" className="session-submit" disabled={ending} onClick={submit}>
             Submit
           </button>
@@ -241,6 +285,7 @@ function SessionScreen({
             sending={sending}
             modelLabel={summary.settings.juniorModel}
             showApply={summary.profile === 'amazon-oa'}
+            contextNote={CONTEXT_NOTES[summary.profile]}
             onSend={(text, contextFiles) => void sendToJunior(text, contextFiles)}
             onApply={(block) => setApplyRequest({ ...block, id: crypto.randomUUID() })}
             onCopy={() => {}}
@@ -282,7 +327,7 @@ function SessionScreen({
             className="session-tabpanel"
             hidden={tab !== 'tests'}
           >
-            <TestPanel onRun={runVisibleTests} lastResult={lastResult} />
+            <TestPanel onRun={runVisibleTests} lastResult={lastResult} disabled={runningTests} />
           </div>
         </section>
 

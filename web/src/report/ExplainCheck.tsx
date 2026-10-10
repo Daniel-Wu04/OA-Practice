@@ -18,6 +18,11 @@ function BlockHeading({ block, id }: { block: ExplainBlock; id: string }) {
   );
 }
 
+/** Interviewer-style probes (Meta profile) carry a question instead of pointing at code. */
+function isProbe(block: ExplainBlock): block is ExplainBlock & { question: string } {
+  return Boolean(block.question);
+}
+
 function ExplainForm({
   blocks,
   onSubmit,
@@ -43,6 +48,26 @@ function ExplainForm({
       {blocks.map((block, i) => {
         const headingId = `${baseId}-h${i}`;
         const fieldId = `${baseId}-a${i}`;
+        const answerField = (describedBy?: string) => (
+          <textarea
+            id={fieldId}
+            required
+            rows={4}
+            aria-describedby={describedBy}
+            value={answers[block.blockId] ?? ''}
+            onChange={(e) => setAnswers((prev) => ({ ...prev, [block.blockId]: e.target.value }))}
+          />
+        );
+        if (isProbe(block)) {
+          return (
+            <div key={block.blockId} className={styles.explainBlock}>
+              <label htmlFor={fieldId} className={styles.question}>
+                {block.question}
+              </label>
+              {answerField()}
+            </div>
+          );
+        }
         return (
           <div key={block.blockId} className={styles.explainBlock}>
             <BlockHeading block={block} id={headingId} />
@@ -50,14 +75,7 @@ function ExplainForm({
               <code>{block.code}</code>
             </pre>
             <label htmlFor={fieldId}>{QUESTION}</label>
-            <textarea
-              id={fieldId}
-              required
-              rows={4}
-              aria-describedby={headingId}
-              value={answers[block.blockId] ?? ''}
-              onChange={(e) => setAnswers((prev) => ({ ...prev, [block.blockId]: e.target.value }))}
-            />
+            {answerField(headingId)}
           </div>
         );
       })}
@@ -76,10 +94,16 @@ function ExplainAnswers({ blocks, answers }: { blocks: ExplainBlock[]; answers: 
         const headingId = `${baseId}-h${i}`;
         return (
           <div key={block.blockId} className={styles.explainBlock}>
-            <BlockHeading block={block} id={headingId} />
-            <pre className={styles.code}>
-              <code>{block.code}</code>
-            </pre>
+            {isProbe(block) ? (
+              <p className={styles.question}>{block.question}</p>
+            ) : (
+              <>
+                <BlockHeading block={block} id={headingId} />
+                <pre className={styles.code}>
+                  <code>{block.code}</code>
+                </pre>
+              </>
+            )}
             <p className={styles.muted}>Your answer</p>
             <p className={styles.answer}>
               {answers[block.blockId] ?? '(no answer)'}

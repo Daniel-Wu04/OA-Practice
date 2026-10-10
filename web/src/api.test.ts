@@ -9,6 +9,7 @@ import {
   getReport,
   getSession,
   getStarterFile,
+  gradeSession,
   listJuniorMessages,
   listScenarios,
   listSessions,
@@ -95,6 +96,26 @@ describe('api URLs and bodies', () => {
       ['POST', '/api/junior/s1/messages', { text: 'why?', contextFiles: ['src/a.js'] }],
       ['POST', '/api/grader/s1/explain', { answers: [{ blockId: 'a1:0', answer: 'because' }] }],
     ]);
+  });
+});
+
+describe('gradeSession', () => {
+  it('POSTs to the grade route with an encoded id and no body, and returns the summary', async () => {
+    const { calls, fetchMock } = mockFetch({
+      'POST /api/grader/a%20b/grade': { body: { summary: { sessionId: 'a b' } } },
+    });
+    await expect(gradeSession('a b')).resolves.toEqual({ summary: { sessionId: 'a b' } });
+    expect(lastInit(fetchMock)).toEqual({ url: '/api/grader/a%20b/grade', init: { method: 'POST' } });
+    expect(calls[0]?.body).toBeUndefined();
+  });
+
+  it('rejects with the server message and status (409, 501, 502, 503)', async () => {
+    mockFetch({ 'POST /api/grader/s1/grade': { status: 503, body: { error: 'Model provider unavailable' } } });
+    await expect(gradeSession('s1')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 503,
+      message: 'Model provider unavailable',
+    });
   });
 });
 

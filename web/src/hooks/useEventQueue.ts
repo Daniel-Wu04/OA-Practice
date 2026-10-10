@@ -1,6 +1,6 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { AppendEventsRequest, ClientEvent } from '@lp/shared';
-import { appendEvents, eventsUrl } from '../api';
+import { ApiError, appendEvents, eventsUrl } from '../api';
 
 export const BATCH_DELAY_MS = 1000;
 export const BATCH_SIZE = 20;
@@ -23,11 +23,24 @@ export interface EventQueueOptions {
   send: (events: ClientEvent[]) => Promise<unknown>;
   /** Hand events to the browser for delivery after the page is gone; false if it refused. */
   beacon: (events: ClientEvent[]) => boolean;
+  /**
+   * Called once per queue, with the server's message, the first time a batch is dropped because the
+   * server rejected it for good (a 4xx other than 408, 429 or 409). Never called for a 409.
+   */
+  onDropped?: (message: string) => void;
+}
+
+/** 4xx means the server read the batch and refused it, so sending it again cannot help; 408 and 429 are "try later". */
+function isRejectedForGood(error: unknown): error is ApiError {
+  if (!(error instanceof ApiError)) return false;
+  const { status } = error;
+  return status >= 400 && status < 500 && status !== 408 && status !== 429;
 }
 
 /**
  * Ordered, batched delivery of client events. At most one request is in flight; a failed batch
  * goes back to the head of the queue, so the server always receives events in enqueue order.
+ * A batch the server rejects for good (4xx) is dropped instead, so it cannot block the ones behind it.
  */
 export class EventQueue {
   private readonly options: EventQueueOptions;
@@ -35,6 +48,7 @@ export class EventQueue {
   private inFlight: Entry[] | null = null;
   private nextId = 0;
   private failures = 0;
+  private reportedDrop = false;
   /** Set when a batch should go out as soon as nothing is in flight. */
   private due = false;
   private batchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -109,6 +123,10 @@ export class EventQueue {
       },
       (error: unknown) => {
         this.inFlight = null;
+        if (isRejectedForGood(error)) {
+          this.drop(batch, error);
+          return;
+        }
         this.pending = [...batch, ...this.pending];
         const delay = RETRY_DELAYS_MS[this.failures];
         if (delay !== undefined) {
@@ -129,6 +147,20 @@ export class EventQueue {
         for (const waiter of waiters) waiter.reject(error);
       },
     );
+  }
+
+  /** Forget a rejected batch and carry on with the next one. 409 (session no longer active) is expected, so it is silent. */
+  private drop(batch: Entry[], error: ApiError): void {
+    this.failures = 0;
+    if (error.status !== 409) {
+      console.error(`Dropped ${batch.length} client event(s) the server rejected: ${error.message}`);
+      if (!this.reportedDrop) {
+        this.reportedDrop = true;
+        this.options.onDropped?.(error.message);
+      }
+    }
+    this.settle();
+    this.pump();
   }
 
   private settle(): void {
@@ -158,12 +190,19 @@ function beaconEvents(sessionId: string, events: ClientEvent[]): boolean {
  * The session's event queue. It keeps delivering after the component unmounts, so events emitted
  * while leaving the page (e.g. the Workspace's final flush) are not lost.
  */
-export function useEventQueue(sessionId: string): EventQueue {
+export function useEventQueue(sessionId: string, onDropped?: (message: string) => void): EventQueue {
+  // Read through a ref so a new callback each render does not rebuild the queue.
+  const onDroppedRef = useRef(onDropped);
+  useEffect(() => {
+    onDroppedRef.current = onDropped;
+  }, [onDropped]);
+
   const queue = useMemo(
     () =>
       new EventQueue({
         send: (events) => appendEvents(sessionId, events),
         beacon: (events) => beaconEvents(sessionId, events),
+        onDropped: (message) => onDroppedRef.current?.(message),
       }),
     [sessionId],
   );

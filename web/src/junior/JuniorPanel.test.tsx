@@ -65,6 +65,38 @@ describe('JuniorPanel', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows the context note under the header when set, and nothing when not', () => {
+    const { rerender } = render(
+      <JuniorPanel
+        messages={[]}
+        files={FILES}
+        activePath={null}
+        sending={false}
+        modelLabel="m"
+        showApply
+        contextNote="Sees the whole project"
+        onSend={vi.fn()}
+        onApply={vi.fn()}
+        onCopy={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Sees the whole project')).toBeInTheDocument();
+    rerender(
+      <JuniorPanel
+        messages={[]}
+        files={FILES}
+        activePath={null}
+        sending={false}
+        modelLabel="m"
+        showApply
+        onSend={vi.fn()}
+        onApply={vi.fn()}
+        onCopy={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('Sees the whole project')).not.toBeInTheDocument();
+  });
+
   it('shows a user message with its context chips', () => {
     setup({
       messages: [
@@ -102,6 +134,55 @@ describe('JuniorPanel', () => {
     expect(writeText).toHaveBeenCalledWith('const x = 1;');
     expect(props.onCopy).toHaveBeenCalledWith({ responseId: 'a1', blockIndex: 0, code: 'const x = 1;' });
     expect(screen.getByRole('button', { name: 'Copy code block 1' })).toHaveTextContent('Copied');
+  });
+
+  describe('token usage line', () => {
+    const withUsage = (overrides: Partial<JuniorMessageView>): JuniorMessageView => ({
+      messageId: 'a7',
+      role: 'assistant',
+      at: '2026-10-10T10:00:00.000Z',
+      text: 'Check the guard.',
+      codeBlocks: [],
+      model: 'claude-haiku-4-5',
+      ...overrides,
+    });
+
+    it('shows model, input and output tokens under the reply, with thousands as k', () => {
+      setup({ messages: [withUsage({ usage: { inputTokens: 1234, outputTokens: 56 } })] });
+      const message = screen.getByRole('article', { name: 'Junior AI' });
+      expect(within(message).getByText('claude-haiku-4-5 · 1.2k in · 56 out tokens')).toBeInTheDocument();
+    });
+
+    it('adds the cached count when cacheReadTokens is above zero', () => {
+      setup({
+        messages: [withUsage({ usage: { inputTokens: 300, outputTokens: 2000, cacheReadTokens: 4500 } })],
+      });
+      expect(screen.getByText('claude-haiku-4-5 · 300 in · 2k out tokens · 4.5k cached')).toBeInTheDocument();
+    });
+
+    it('leaves out the cached count when it is zero or absent', () => {
+      setup({
+        messages: [
+          withUsage({ messageId: 'a8', usage: { inputTokens: 10, outputTokens: 20, cacheReadTokens: 0 } }),
+          withUsage({ messageId: 'a9', usage: { inputTokens: 11, outputTokens: 21 } }),
+        ],
+      });
+      expect(screen.getByText('claude-haiku-4-5 · 10 in · 20 out tokens')).toBeInTheDocument();
+      expect(screen.getByText('claude-haiku-4-5 · 11 in · 21 out tokens')).toBeInTheDocument();
+      expect(screen.queryByText(/cached/)).not.toBeInTheDocument();
+    });
+
+    it('is also shown under a reply that has code cards', () => {
+      setup({
+        messages: [{ ...assistantWithTwoBlocks, model: 'fake-junior', usage: { inputTokens: 5, outputTokens: 7 } }],
+      });
+      expect(screen.getByText('fake-junior · 5 in · 7 out tokens')).toBeInTheDocument();
+    });
+
+    it('is not shown when the reply has no usage', () => {
+      setup({ messages: [withUsage({})] });
+      expect(screen.queryByText(/out tokens/)).not.toBeInTheDocument();
+    });
   });
 
   it('hides Apply when showApply is false but keeps Copy', () => {

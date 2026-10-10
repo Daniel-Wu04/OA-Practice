@@ -27,6 +27,12 @@
   font-size: 12px;
 }
 
+.contextNote {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .list {
   flex: 1;
   min-height: 0;
@@ -75,6 +81,12 @@
 
 .prose > :last-child {
   margin-bottom: 0;
+}
+
+.usage {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 11px;
 }
 
 .thinking {

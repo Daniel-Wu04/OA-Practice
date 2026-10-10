@@ -25,9 +25,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function setup(handler: Parameters<typeof mockFetch>[0][string] = ok) {
+function setup(handler: Parameters<typeof mockFetch>[0][string] = ok, onDropped?: (message: string) => void) {
   const fetch = mockFetch({ [ROUTE]: handler });
-  const hook = renderHook(() => useEventQueue('s1'));
+  const hook = renderHook(() => useEventQueue('s1', onDropped));
   const sentBatches = () => fetch.callsTo('POST', EVENTS).map((c) => (c.body as { events: ClientEvent[] }).events);
   return { ...fetch, queue: hook.result.current, unmount: hook.unmount, sentBatches };
 }
@@ -121,6 +121,142 @@ describe('useEventQueue retries', () => {
     void queue.flush().catch(() => {});
     await advance(0);
     expect(sentBatches()[4]).toEqual([note(1), note(2), note(3)]);
+  });
+});
+
+describe('useEventQueue batches the server rejects', () => {
+  const rejected: Reply = { status: 400, body: { error: 'Invalid event' } };
+  let consoleError: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  it('drops a 4xx batch without retrying, logs the server message, and sends the next batch', async () => {
+    let call = 0;
+    const { queue, sentBatches } = setup(() => (call++ === 0 ? rejected : ok));
+    queue.enqueue([note(1)]);
+    await advance(1000);
+    expect(sentBatches()).toEqual([[note(1)]]);
+    expect(consoleError).toHaveBeenCalledOnce();
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('Invalid event'));
+
+    await advance(20_000); // no retry timer
+    expect(sentBatches()).toEqual([[note(1)]]);
+
+    queue.enqueue([note(2)]);
+    await advance(1000);
+    expect(sentBatches()).toEqual([[note(1)], [note(2)]]);
+  });
+
+  it('continues with the events that queued up behind the dropped batch, and flush() resolves once they are delivered', async () => {
+    const first = deferred<Reply>();
+    let call = 0;
+    const { queue, sentBatches } = setup(() => (call++ === 0 ? first.promise : ok));
+    queue.enqueue([note(1)]);
+    await advance(1000);
+    queue.enqueue([note(2), note(3)]);
+    let done = false;
+    const flushed = queue.flush().then(() => {
+      done = true;
+    });
+    await advance(0);
+    expect(done).toBe(false);
+
+    first.resolve(rejected);
+    await flushed;
+    expect(sentBatches()).toEqual([[note(1)], [note(2), note(3)]]);
+  });
+
+  it('flush() resolves, not rejects, when its own batch is dropped', async () => {
+    const { queue, sentBatches } = setup(rejected);
+    queue.enqueue([note(1), note(2)]);
+    await expect(queue.flush()).resolves.toBeUndefined();
+    expect(sentBatches()).toEqual([[note(1), note(2)]]);
+    // The dropped events are gone for good: a later flush has nothing to send.
+    await expect(queue.flush()).resolves.toBeUndefined();
+    expect(sentBatches()).toHaveLength(1);
+  });
+
+  it('reports the first drop once, with the server message, however many batches are dropped', async () => {
+    const onDropped = vi.fn();
+    const { queue, sentBatches } = setup(rejected, onDropped);
+    queue.enqueue([note(1)]);
+    await queue.flush();
+    queue.enqueue([note(2)]);
+    await queue.flush();
+    expect(sentBatches()).toEqual([[note(1)], [note(2)]]);
+    expect(onDropped).toHaveBeenCalledExactlyOnceWith('Invalid event');
+    expect(consoleError).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops a 409 (session no longer active) silently', async () => {
+    const onDropped = vi.fn();
+    const { queue, sentBatches } = setup({ status: 409, body: { error: 'Session is not active' } }, onDropped);
+    queue.enqueue([note(1)]);
+    await expect(queue.flush()).resolves.toBeUndefined();
+    await advance(20_000);
+    expect(sentBatches()).toEqual([[note(1)]]);
+    expect(onDropped).not.toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
+  it('does not let a silent 409 use up the one report', async () => {
+    const onDropped = vi.fn();
+    let call = 0;
+    const { queue } = setup(() => (call++ === 0 ? { status: 409, body: { error: 'Session is not active' } } : rejected), onDropped);
+    queue.enqueue([note(1)]);
+    await queue.flush();
+    queue.enqueue([note(2)]);
+    await queue.flush();
+    expect(onDropped).toHaveBeenCalledExactlyOnceWith('Invalid event');
+  });
+
+  it.each([
+    ['500', { status: 500, body: { error: 'Boom' } }],
+    ['408', { status: 408, body: { error: 'Request timeout' } }],
+    ['429', { status: 429, body: { error: 'Slow down' } }],
+  ] as [string, Reply][])('still retries a %s', async (_status, reply) => {
+    const onDropped = vi.fn();
+    let call = 0;
+    const { queue, sentBatches } = setup(() => (call++ === 0 ? reply : ok), onDropped);
+    queue.enqueue([note(1)]);
+    await advance(1000);
+    expect(sentBatches()).toHaveLength(1);
+    await advance(1000);
+    expect(sentBatches()).toEqual([[note(1)], [note(1)]]);
+    await expect(queue.flush()).resolves.toBeUndefined();
+    expect(onDropped).not.toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
+  it('still retries a network error', async () => {
+    const onDropped = vi.fn();
+    let call = 0;
+    const { queue, sentBatches } = setup(() => {
+      if (call++ === 0) throw new TypeError('Failed to fetch');
+      return ok;
+    }, onDropped);
+    queue.enqueue([note(1)]);
+    await advance(1000);
+    await advance(1000);
+    expect(sentBatches()).toEqual([[note(1)], [note(1)]]);
+    expect(onDropped).not.toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
+  it('uses the latest onDropped callback without rebuilding the queue', async () => {
+    const stale = vi.fn();
+    const latest = vi.fn();
+    mockFetch({ [ROUTE]: rejected });
+    const hook = renderHook(({ cb }) => useEventQueue('s1', cb), { initialProps: { cb: stale } });
+    const first = hook.result.current;
+    hook.rerender({ cb: latest });
+    expect(hook.result.current).toBe(first);
+    first.enqueue([note(1)]);
+    await first.flush();
+    expect(stale).not.toHaveBeenCalled();
+    expect(latest).toHaveBeenCalledExactlyOnceWith('Invalid event');
   });
 });
 
