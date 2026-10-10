@@ -1,0 +1,211 @@
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runTests } from '../../src/runner';
+
+const TOY = fileURLToPath(new URL('../../../fixtures/scenarios/toy/', import.meta.url));
+const TOY_MODULES = path.join(TOY, 'starter', 'node_modules');
+const RUN_TIMEOUT = 30_000;
+const SPIN_TEST = "test('spin', () => { while (true) {} });\n";
+
+const tempDirs: string[] = [];
+
+async function freshDir(): Promise<string> {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lp-runner-test-'));
+  tempDirs.push(dir);
+  return dir;
+}
+
+/** Copies toy folders (later ones overlay earlier ones) and symlinks node_modules, like a real workspace. */
+async function toyCopy(
+  parts: ('starter' | 'reference' | 'hidden-tests')[],
+  extraFiles: Record<string, string> = {},
+): Promise<string> {
+  const dir = await freshDir();
+  for (const part of parts) {
+    await fs.cp(path.join(TOY, part), dir, {
+      recursive: true,
+      filter: (src) => !src.split(path.sep).includes('node_modules'),
+    });
+  }
+  await fs.symlink(TOY_MODULES, path.join(dir, 'node_modules'));
+  for (const [rel, content] of Object.entries(extraFiles)) {
+    await fs.mkdir(path.dirname(path.join(dir, rel)), { recursive: true });
+    await fs.writeFile(path.join(dir, rel), content);
+  }
+  return dir;
+}
+
+/** pids of processes whose command line contains `text` (empty string when none). */
+function processesMentioning(text: string): string {
+  const pattern = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return spawnSync('pgrep', ['-f', pattern], { encoding: 'utf8' }).stdout.trim();
+}
+
+beforeAll(async () => {
+  const installed = await fs.stat(path.join(TOY_MODULES, 'jest', 'bin', 'jest.js')).then(
+    () => true,
+    () => false,
+  );
+  if (!installed) throw new Error('Toy scenario dependencies are missing: run pnpm fixtures:install');
+});
+
+afterAll(async () => {
+  await Promise.all(tempDirs.map((dir) => fs.rm(dir, { recursive: true, force: true })));
+});
+
+describe('runTests on the toy scenario', () => {
+  it(
+    'reports the starter: 1 of 4 visible tests pass',
+    async () => {
+      const result = await runTests({ cwd: await toyCopy(['starter']), testRunner: 'jest' });
+      expect(result.error).toBeUndefined();
+      expect(result).toMatchObject({ completed: true, timedOut: false, total: 4, passed: 1, failed: 3, skipped: 0 });
+      expect(result.suiteErrors).toEqual([]);
+      for (const test of result.tests) {
+        expect(test.id.startsWith('tests/tasks.test.js > tasks API ')).toBe(true);
+        expect(test.file).toBe('tests/tasks.test.js');
+      }
+      const failed = result.tests.filter((t) => t.status === 'failed');
+      expect(failed).toHaveLength(3);
+      for (const test of failed) expect(test.failureMessage).toBeTruthy();
+      expect(result.durationMs).toBeGreaterThan(0);
+    },
+    RUN_TIMEOUT,
+  );
+
+  it(
+    'passes all 7 tests on the reference with hidden tests overlaid',
+    async () => {
+      const result = await runTests({ cwd: await toyCopy(['reference', 'hidden-tests']), testRunner: 'jest' });
+      expect(result).toMatchObject({ completed: true, passed: 7, failed: 0, total: 7 });
+      expect(result.suiteErrors).toEqual([]);
+    },
+    RUN_TIMEOUT,
+  );
+
+  it(
+    'runs only the given testPaths',
+    async () => {
+      const result = await runTests({
+        cwd: await toyCopy(['reference', 'hidden-tests']),
+        testRunner: 'jest',
+        testPaths: ['tests/tasks.test.js'],
+      });
+      expect(result).toMatchObject({ completed: true, total: 4, passed: 4 });
+      expect(new Set(result.tests.map((t) => t.file))).toEqual(new Set(['tests/tasks.test.js']));
+    },
+    RUN_TIMEOUT,
+  );
+
+  it(
+    'reports a file that fails to load as a suite error and still runs the others',
+    async () => {
+      const cwd = await toyCopy(['starter'], { 'tests/broken.test.js': 'this is not javascript\n' });
+      const result = await runTests({ cwd, testRunner: 'jest' });
+      expect(result.completed).toBe(true);
+      expect(result.suiteErrors.map((e) => e.file)).toContain('tests/broken.test.js');
+      expect(result.suiteErrors[0]?.message).toBeTruthy();
+      expect(result.total).toBe(4);
+    },
+    RUN_TIMEOUT,
+  );
+});
+
+describe('runTests limits', () => {
+  it(
+    'kills the whole process group on timeout',
+    async () => {
+      const cwd = await toyCopy(['starter'], { 'tests/spin.test.js': SPIN_TEST });
+      const started = Date.now();
+      const result = await runTests({ cwd, testRunner: 'jest', testPaths: ['tests/spin.test.js'], timeoutMs: 3000 });
+      expect(Date.now() - started).toBeLessThan(8000);
+      expect(result).toMatchObject({ completed: false, timedOut: true, error: 'Timed out after 3s' });
+      expect(processesMentioning(cwd)).toBe('');
+    },
+    RUN_TIMEOUT,
+  );
+
+  it(
+    'kills a busy loop with the CPU limit before the timeout',
+    async () => {
+      const cwd = await toyCopy(['starter'], { 'tests/spin.test.js': SPIN_TEST });
+      const started = Date.now();
+      const result = await runTests({
+        cwd,
+        testRunner: 'jest',
+        testPaths: ['tests/spin.test.js'],
+        cpuSeconds: 2,
+        timeoutMs: 20_000,
+      });
+      expect(Date.now() - started).toBeLessThan(12_000);
+      expect(result).toMatchObject({ completed: false, timedOut: false });
+      expect(result.error).toMatch(/CPU time limit/);
+      expect(processesMentioning(cwd)).toBe('');
+    },
+    RUN_TIMEOUT,
+  );
+});
+
+describe('runTests environment', () => {
+  it(
+    'passes no PRACTICE_* or ANTHROPIC_* variables to the tests',
+    async () => {
+      const saved = { PRACTICE_SECRET: process.env.PRACTICE_SECRET, ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY };
+      process.env.PRACTICE_SECRET = 'x';
+      process.env.ANTHROPIC_API_KEY = 'y';
+      try {
+        const cwd = await toyCopy(['starter'], {
+          'tests/env.test.js': [
+            "const fs = require('fs');",
+            "const path = require('path');",
+            "test('records env keys', () => {",
+            "  fs.writeFileSync(path.join(process.cwd(), 'env-keys.json'), JSON.stringify(Object.keys(process.env)));",
+            '});',
+            '',
+          ].join('\n'),
+        });
+        const result = await runTests({ cwd, testRunner: 'jest', testPaths: ['tests/env.test.js'] });
+        expect(result).toMatchObject({ completed: true, passed: 1, total: 1 });
+
+        const keys = JSON.parse(await fs.readFile(path.join(cwd, 'env-keys.json'), 'utf8')) as string[];
+        expect(keys.filter((k) => k.startsWith('PRACTICE_') || k.startsWith('ANTHROPIC_'))).toEqual([]);
+        expect(keys).toEqual(expect.arrayContaining(['CI', 'NODE_ENV']));
+      } finally {
+        for (const [key, value] of Object.entries(saved)) {
+          if (value === undefined) delete process.env[key];
+          else process.env[key] = value;
+        }
+      }
+    },
+    RUN_TIMEOUT,
+  );
+});
+
+describe('runTests preconditions', () => {
+  it('fails fast when jest is not installed', async () => {
+    const cwd = await freshDir();
+    const started = Date.now();
+    const result = await runTests({ cwd, testRunner: 'jest' });
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(result).toMatchObject({ completed: false, timedOut: false, total: 0, tests: [] });
+    expect(result.error).toMatch(/jest/i);
+    expect(result.error).toMatch(/npm install/);
+  });
+
+  it('fails fast when cwd does not exist', async () => {
+    const cwd = path.join(await freshDir(), 'missing');
+    const result = await runTests({ cwd, testRunner: 'jest' });
+    expect(result.completed).toBe(false);
+    expect(result.error).toContain(cwd);
+  });
+
+  it('throws for invalid options', async () => {
+    const cwd = await freshDir();
+    await expect(runTests({ cwd, testRunner: 'jest', timeoutMs: 0 })).rejects.toThrow(RangeError);
+    await expect(runTests({ cwd, testRunner: 'jest', cpuSeconds: -1 })).rejects.toThrow(RangeError);
+  });
+});
