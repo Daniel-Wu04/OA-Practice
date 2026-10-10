@@ -1,7 +1,16 @@
+import path from 'node:path';
 import express, { type Router } from 'express';
+import type { ListScenariosResponse } from '@lp/shared';
 import type { AppContext } from '../context';
+import { listScenarios } from './catalog';
 
-// Filled in by Wave 1/2 — see docs/contracts.md
 export function scenariosRouter(ctx: AppContext): Router {
-  return express.Router();
+  const router = express.Router();
+
+  router.get('/', async (_req, res) => {
+    const items: ListScenariosResponse = await listScenarios(path.join(ctx.config.dataDir, 'scenarios'));
+    res.json(items);
+  });
+
+  return router;
 }
