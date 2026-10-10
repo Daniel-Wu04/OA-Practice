@@ -1,0 +1,261 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  gap: 8px;
+}
+
+.header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.model {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.list:focus-visible,
+.codePre:focus-visible {
+  outline: 1px solid var(--accent);
+}
+
+.empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+.message {
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.user {
+  align-self: flex-end;
+  background: var(--bg);
+}
+
+.assistant {
+  align-self: stretch;
+  background: var(--panel);
+}
+
+.userText {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.prose > :first-child {
+  margin-top: 0;
+}
+
+.prose > :last-child {
+  margin-bottom: 0;
+}
+
+.thinking {
+  margin: 0;
+  color: var(--muted);
+  font-style: italic;
+}
+
+.notice {
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--danger);
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.attached {
+  color: var(--text);
+}
+
+.chipRemove,
+.chipButton,
+.smallButton,
+.send {
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.chipRemove {
+  padding: 0 4px;
+  border: none;
+  line-height: 1;
+}
+
+.chipButton {
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.smallButton {
+  padding: 1px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.send {
+  align-self: flex-end;
+  padding: 4px 16px;
+  border-radius: 4px;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+
+.chipRemove:hover:not(:disabled),
+.chipButton:hover:not(:disabled),
+.smallButton:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.chipRemove:focus-visible,
+.chipButton:focus-visible,
+.smallButton:focus-visible,
+.send:focus-visible,
+.select:focus-visible,
+.input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.chipRemove:disabled,
+.chipButton:disabled,
+.smallButton:disabled,
+.send:disabled,
+.select:disabled,
+.input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.context {
+  display: flex;
+  flex-direction: column;
+}
+
+.contextActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.select {
+  max-width: 100%;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.input {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 6px 8px;
+}
+
+.codeCard {
+  margin: 8px 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.codeBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.codeLang {
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.codeActions {
+  display: flex;
+  gap: 4px;
+}
+
+.codePre {
+  margin: 0;
+  padding: 8px;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
