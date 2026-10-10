@@ -1,3 +1,5 @@
+import type { TokenUsage } from './provider';
+
 /** The five process dimensions of docs/rubric.md. */
 export type RubricDimension = 'approach' | 'ai-control' | 'verification' | 'communication' | 'code-quality';
 
@@ -52,6 +54,8 @@ export interface GraderReport {
   hardFlags: HardFlag[];
   moments: Moment[];
   summary: string;
+  /** Tokens the grading call used. */
+  usage?: TokenUsage;
 }
 
 /** A block of AI-sourced code the candidate must explain at session end. Chosen by code, not a model. */

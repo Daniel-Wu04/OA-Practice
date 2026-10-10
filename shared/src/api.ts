@@ -3,6 +3,7 @@ import type { ClientEvent, CodeBlock, SessionEndReason, SessionEvent } from './e
 import type { SessionSettings, SessionSummary } from './session';
 import type { TestRunResult } from './testing';
 import type { ExplainBlock } from './grader';
+import type { TokenUsage } from './provider';
 
 /**
  * HTTP contract between web/ and server/. All bodies are JSON; errors are ApiError with a 4xx/5xx status.
@@ -29,6 +30,8 @@ export interface JuniorMessageView {
   contextFiles?: string[];
   codeBlocks?: CodeBlock[];
   model?: string;
+  /** Tokens this response used (assistant messages only). */
+  usage?: TokenUsage;
 }
 
 // GET /api/scenarios
@@ -117,6 +120,8 @@ export interface ReportResponse {
   explainAnswers: Record<string, string> | null;
   /** The full log, for evidence links. Only served once the session has ended. */
   events: SessionEvent[];
+  /** True when a real model provider is configured, so the Grade button can be shown. */
+  gradingAvailable?: boolean;
 }
 
 // POST /api/grader/:sessionId/explain — logs one explain_check event per answer
