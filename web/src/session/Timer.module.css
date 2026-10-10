@@ -1,0 +1,21 @@
+.timer {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.warning {
+  border-color: #cca700;
+  color: #cca700;
+}
+
+.critical {
+  border-color: var(--danger);
+  color: var(--danger);
+  font-weight: 600;
+}

@@ -1,0 +1,156 @@
+.panel {
+  height: 100%;
+  overflow-y: auto;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.runButton {
+  padding: 4px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.runButton:disabled {
+  border-color: var(--border);
+  background: var(--border);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.summary {
+  color: var(--muted);
+}
+
+.summary[data-state='pass'] {
+  color: var(--success);
+}
+
+.summary[data-state='fail'] {
+  color: var(--danger);
+}
+
+.duration {
+  color: var(--muted);
+}
+
+.banner {
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--danger);
+  border-radius: 4px;
+  color: var(--danger);
+}
+
+.suiteMessage {
+  max-height: 160px;
+  margin: 4px 0 0;
+  overflow: auto;
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.list {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  border-bottom: 1px solid var(--border);
+}
+
+.rowButton,
+.rowStatic {
+  display: block;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.rowButton {
+  cursor: pointer;
+}
+
+.rowButton:hover {
+  background: var(--bg);
+}
+
+.status {
+  display: inline-block;
+  min-width: 56px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.status[data-status='failed'] {
+  color: var(--danger);
+}
+
+.status[data-status='passed'] {
+  color: var(--success);
+}
+
+.status[data-status='skipped'] {
+  color: var(--muted);
+}
+
+.testFile {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.failure {
+  max-height: 200px;
+  margin: 0 0 6px;
+  padding: 8px;
+  border-radius: 4px;
+  background: var(--bg);
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.outputBlock {
+  margin-top: 4px;
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.output {
+  max-height: 200px;
+  margin: 6px 0 0;
+  padding: 8px;
+  border-radius: 4px;
+  background: var(--bg);
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+}

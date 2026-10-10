@@ -1,0 +1,68 @@
+.panel {
+  height: 100%;
+  overflow-y: auto;
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.stage {
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.stageLine {
+  margin: 0 0 4px;
+  color: var(--muted);
+}
+
+.badge {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 11px;
+}
+
+.badge[data-ai-allowed='true'] {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.badge[data-ai-allowed='false'] {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.markdown {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.markdown > :first-child {
+  margin-top: 0;
+}
+
+.markdown code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--bg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.95em;
+}
+
+.markdown pre {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  overflow-x: auto;
+}
+
+.markdown pre code {
+  padding: 0;
+  background: none;
+}
