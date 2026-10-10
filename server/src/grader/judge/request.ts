@@ -30,7 +30,8 @@ export interface GraderInput {
   explain: { block: ExplainBlock; answer: string }[];
 }
 
-const MAX_TOKENS = 4000;
+// Adaptive thinking draws from the same budget as the JSON report.
+const MAX_TOKENS = 16000;
 
 function section(tag: string, body: string): string {
   return `<${tag}>\n${body}\n</${tag}>`;

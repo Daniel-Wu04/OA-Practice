@@ -1,15 +1,25 @@
 import os from 'node:os';
 import path from 'node:path';
 
+export type ProviderKind = 'fake' | 'anthropic';
+
+/** Everything the server is configured with. The API key is deliberately not part of it (see readApiKey). */
 export interface Config {
   host: string;
   port: number;
   dataDir: string;
+  provider: ProviderKind;
+  juniorModel: string;
+  graderModel: string;
 }
 
 const DEFAULT_HOST = '127.0.0.1';
 const DEFAULT_PORT = 5180;
 const DEFAULT_DATA_DIR = '~/.local-practice';
+const DEFAULT_PROVIDER: ProviderKind = 'fake';
+const DEFAULT_JUNIOR_MODEL = 'claude-haiku-5-5';
+const DEFAULT_GRADER_MODEL = 'claude-sonnet-5-5';
+const MAX_MODEL_CHARS = 100;
 
 export function isLoopback(host: string): boolean {
   return host === '127.0.0.1' || host === '::1';
@@ -22,6 +32,21 @@ function parsePort(raw: string | undefined): number {
     throw new Error(`Invalid PRACTICE_PORT: ${raw}`);
   }
   return port;
+}
+
+function parseProvider(raw: string | undefined): ProviderKind {
+  if (raw === undefined) return DEFAULT_PROVIDER;
+  if (raw === 'fake' || raw === 'anthropic') return raw;
+  throw new Error(`Invalid PRACTICE_PROVIDER: ${JSON.stringify(raw)} (expected fake or anthropic)`);
+}
+
+function parseModel(name: string, raw: string | undefined, fallback: string): string {
+  if (raw === undefined) return fallback;
+  const model = raw.trim();
+  if (model === '' || model.length > MAX_MODEL_CHARS) {
+    throw new Error(`Invalid ${name}: must be a non-empty model id of at most ${MAX_MODEL_CHARS} characters`);
+  }
+  return model;
 }
 
 function expandHome(p: string): string {
@@ -38,5 +63,31 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     host,
     port: parsePort(env.PRACTICE_PORT),
     dataDir: expandHome(env.PRACTICE_DATA_DIR ?? DEFAULT_DATA_DIR),
+    provider: parseProvider(env.PRACTICE_PROVIDER),
+    juniorModel: parseModel('PRACTICE_JUNIOR_MODEL', env.PRACTICE_JUNIOR_MODEL, DEFAULT_JUNIOR_MODEL),
+    graderModel: parseModel('PRACTICE_GRADER_MODEL', env.PRACTICE_GRADER_MODEL, DEFAULT_GRADER_MODEL),
   };
+}
+
+/**
+ * The app's API key: PRACTICE_ANTHROPIC_API_KEY only, trimmed; empty → undefined.
+ * Never ANTHROPIC_API_KEY (PLAN.md D13). Kept out of Config so it is never logged or passed around.
+ */
+export function readApiKey(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const key = env.PRACTICE_ANTHROPIC_API_KEY?.trim();
+  return key === undefined || key === '' ? undefined : key;
+}
+
+export const ANTHROPIC_API_KEY_WARNING =
+  'ANTHROPIC_API_KEY is set in this environment. Claude Code launched from this shell would bill the API ' +
+  'instead of your subscription. This app uses PRACTICE_ANTHROPIC_API_KEY.';
+
+/** The start-up lines: which provider runs, and a warning (never the value) when ANTHROPIC_API_KEY is set. */
+export function logStartup(config: Config, env: NodeJS.ProcessEnv = process.env): void {
+  console.log(
+    config.provider === 'anthropic'
+      ? `Provider: anthropic (junior: ${config.juniorModel}, grader: ${config.graderModel})`
+      : 'Provider: fake',
+  );
+  if (env.ANTHROPIC_API_KEY) console.warn(ANTHROPIC_API_KEY_WARNING);
 }

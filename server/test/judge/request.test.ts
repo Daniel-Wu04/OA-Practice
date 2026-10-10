@@ -39,7 +39,7 @@ describe('buildGraderRequest (strong fixture)', () => {
   it('is a grader request with one user message', () => {
     expect(request.purpose).toBe('grader');
     expect(request.model).toBe('m-1');
-    expect(request.maxTokens).toBe(4000);
+    expect(request.maxTokens).toBe(16000);
     expect(request.system).toBe(loadGraderSystemPrompt());
     expect(request.messages).toHaveLength(1);
     expect(request.messages[0]?.role).toBe('user');

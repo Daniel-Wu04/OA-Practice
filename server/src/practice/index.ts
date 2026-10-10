@@ -7,5 +7,6 @@ export { runSessionTests } from './tests';
 export { endSession } from './end';
 export { listJuniorMessages, sendJuniorMessage } from './junior';
 export { getReport, submitExplain } from './report';
+export { gradeEndedSession } from './grade';
 export { buildMetricsInput } from './metricsInput';
 export { resolveFile } from './paths';

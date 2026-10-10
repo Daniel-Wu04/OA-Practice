@@ -53,7 +53,7 @@ describe('startServer', () => {
   const app = appFor(loadConfig({}));
 
   it('binds to 127.0.0.1', async () => {
-    const server = await startServer(app, { host: '127.0.0.1', port: 0, dataDir: '/tmp/unused' });
+    const server = await startServer(app, { ...loadConfig({}), host: '127.0.0.1', port: 0, dataDir: '/tmp/unused' });
     try {
       expect((server.address() as AddressInfo).address).toBe('127.0.0.1');
     } finally {
@@ -63,7 +63,7 @@ describe('startServer', () => {
 
   it('rejects a non-loopback host', async () => {
     await expect(
-      startServer(app, { host: '0.0.0.0', port: 0, dataDir: '/tmp/unused' }),
+      startServer(app, { ...loadConfig({}), host: '0.0.0.0', port: 0, dataDir: '/tmp/unused' }),
     ).rejects.toThrow('Refusing to bind to non-loopback host');
   });
 });

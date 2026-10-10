@@ -25,6 +25,7 @@ async function buildReport(
     explainBlocks,
     explainAnswers: await services.store.readExplainAnswers(summary.sessionId),
     events: input.events,
+    gradingAvailable: services.provider.name !== 'fake',
   };
   return { report, blocks: new Map(explainBlocks.map((block) => [block.blockId, block])) };
 }

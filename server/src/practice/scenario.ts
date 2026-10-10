@@ -31,3 +31,8 @@ export function referenceDir(scenario: LoadedScenario): string {
 export function readTaskText(scenario: LoadedScenario): Promise<string> {
   return fs.readFile(safeJoin(starterDir(scenario), scenario.manifest.taskFile), 'utf8');
 }
+
+/** The author's planted-bug notes (notes.md). For the grader only; never sent to the client. */
+export function readNotes(scenario: LoadedScenario): Promise<string> {
+  return fs.readFile(path.join(scenario.dir, SCENARIO_LAYOUT.notes), 'utf8');
+}

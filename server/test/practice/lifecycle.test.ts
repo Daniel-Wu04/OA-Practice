@@ -183,6 +183,7 @@ describe('a whole session over HTTP', () => {
         explainBlocks: end.explainBlocks,
         explainAnswers: null,
         events: afterEnd,
+        gradingAvailable: false,
       });
 
       const answer = 'It creates the task and answers with its status code.';
@@ -206,7 +207,7 @@ describe('a whole session over HTTP', () => {
 
       const grade = await request(app).post(`/api/grader/${id}/grade`);
       expect(grade.status).toBe(501);
-      expect(grade.body).toEqual({ error: 'Grading needs the API provider (M8).' });
+      expect(grade.body).toEqual({ error: 'Grading needs the API provider — set PRACTICE_PROVIDER=anthropic' });
 
       // ---- end again: same summary, nothing new logged
       const eventCount = (await eventsOf(test, id)).length;

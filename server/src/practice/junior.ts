@@ -9,6 +9,7 @@ import type {
 } from '@lp/shared';
 import { extractCodeBlocks, maybeInjectFlaw } from '../junior/flaws';
 import { buildJuniorRequest } from '../junior/request';
+import { ProviderError } from '../providers/errors';
 import { badRequest, conflict, isRecord, PracticeError } from './errors';
 import { exclusive, juniorKey } from './inflight';
 import { resolveFile, type ResolvedFile } from './paths';
@@ -34,6 +35,7 @@ function responseView(event: SessionEventOf<'ai_response'>): JuniorMessageView {
     at: event.at,
     codeBlocks: event.codeBlocks,
     model: event.model,
+    usage: event.usage,
   };
 }
 
@@ -136,7 +138,8 @@ export function sendJuniorMessage(
       result = await services.provider.complete(request, AbortSignal.timeout(PROVIDER_TIMEOUT_MS));
     } catch (err) {
       // The prompt stays logged; no response is made up.
-      throw new PracticeError(502, `The assistant could not answer: ${(err as Error).message}`);
+      const status = err instanceof ProviderError ? err.status : 502;
+      throw new PracticeError(status, `The assistant could not answer: ${(err as Error).message}`);
     }
 
     const responseId = `a${n}`;

@@ -12,7 +12,8 @@ export interface JuniorRequestInput {
   maxTokens?: number;
 }
 
-const DEFAULT_MAX_TOKENS = 1024;
+// Adaptive thinking draws from the same budget as the visible answer.
+const DEFAULT_MAX_TOKENS = 4096;
 
 /** The one place the junior model's payload is built: the task, the attached files, then the question. */
 export function buildJuniorRequest(input: JuniorRequestInput): CompletionRequest {

@@ -17,5 +17,9 @@ export async function gradeSession(
     metrics: input.metrics,
     events: input.events,
   });
-  return finalizeReport(parsed, derived, { model: result.model, gradedAt: (opts.now ?? (() => new Date()))().toISOString() });
+  const report = finalizeReport(parsed, derived, {
+    model: result.model,
+    gradedAt: (opts.now ?? (() => new Date()))().toISOString(),
+  });
+  return { ...report, usage: result.usage };
 }

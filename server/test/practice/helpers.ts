@@ -7,7 +7,7 @@ import request from 'supertest';
 import { expect } from 'vitest';
 import type { SessionEvent, SessionView } from '@lp/shared';
 import { createApp } from '../../src/app';
-import type { Config } from '../../src/config';
+import { loadConfig, type Config } from '../../src/config';
 import { createServices, type PracticeServices } from '../../src/practice';
 import { FakeProvider } from '../../src/providers';
 
@@ -79,7 +79,7 @@ export async function makeApp(provider = new FakeProvider([REPLY])): Promise<Tes
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lp-practice-test-'));
   tmpDirs.push(dataDir);
   await addToy(dataDir);
-  const config: Config = { host: '127.0.0.1', port: 0, dataDir };
+  const config: Config = { ...loadConfig({}), port: 0, dataDir };
   const services = createServices(config, { provider, rng: () => 0 });
   return { app: createApp({ config, services }), services, provider, dataDir };
 }

@@ -12,6 +12,10 @@ export interface PracticeServices {
   /** The one store for `sessionsDir`: two stores on one directory could hand out the same seq. */
   store: SessionStore;
   provider: LLMProvider;
+  /** Junior model for new sessions when the provider is a real one (config.juniorModel). */
+  juniorModel: string;
+  /** Model for grading calls (config.graderModel). */
+  graderModel: string;
   runTests: (opts: RunTestsOptions) => Promise<TestRunResult>;
   rng: () => number;
   now: () => Date;
@@ -25,6 +29,8 @@ export function createServices(config: Config, overrides: Partial<PracticeServic
     sessionsDir,
     store: overrides.store ?? createSessionStore(sessionsDir),
     provider: overrides.provider ?? createProvider(config),
+    juniorModel: overrides.juniorModel ?? config.juniorModel,
+    graderModel: overrides.graderModel ?? config.graderModel,
     runTests: overrides.runTests ?? runTests,
     rng: overrides.rng ?? Math.random,
     now: overrides.now ?? (() => new Date()),

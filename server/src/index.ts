@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { createApp, startServer } from './app';
-import { loadConfig } from './config';
+import { loadConfig, logStartup } from './config';
 import { createServices } from './practice';
 
 // Repo-root .env (server/src/index.ts -> ../../.env). Optional; no dotenv dependency.
@@ -11,6 +11,7 @@ try {
 }
 
 const config = loadConfig();
+logStartup(config);
 const services = createServices(config);
 const app = createApp({ config, services });
 await startServer(app, config);

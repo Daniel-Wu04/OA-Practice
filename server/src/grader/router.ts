@@ -1,10 +1,10 @@
 import express, { type Request, type Router } from 'express';
 import type { AppContext } from '../context';
-import { getReport, route, submitExplain } from '../practice';
+import { getReport, gradeEndedSession, route, submitExplain } from '../practice';
 
 const sessionId = (req: Request) => String(req.params.sessionId);
 
-// The logic lives in server/src/practice/report.ts.
+// The logic lives in server/src/practice/report.ts and grade.ts.
 export function graderRouter(ctx: AppContext): Router {
   const { services } = ctx;
   const router = express.Router();
@@ -23,9 +23,12 @@ export function graderRouter(ctx: AppContext): Router {
     }),
   );
 
-  router.post('/:sessionId/grade', (_req, res) => {
-    res.status(501).json({ error: 'Grading needs the API provider (M8).' });
-  });
+  router.post(
+    '/:sessionId/grade',
+    route(async (req, res) => {
+      res.json(await gradeEndedSession(services, sessionId(req)));
+    }),
+  );
 
   return router;
 }

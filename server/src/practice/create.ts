@@ -10,9 +10,9 @@ import { getSessionView } from './view';
 
 const MAX_MODEL_CHARS = 100;
 
-/** DEFAULT_SESSION_SETTINGS with the known, valid fields of `raw` merged over it. */
-export function parseSettings(raw: unknown): SessionSettings {
-  const settings = { ...DEFAULT_SESSION_SETTINGS };
+/** `defaults` (DEFAULT_SESSION_SETTINGS unless given) with the known, valid fields of `raw` merged over it. */
+export function parseSettings(raw: unknown, defaults: SessionSettings = DEFAULT_SESSION_SETTINGS): SessionSettings {
+  const settings = { ...defaults };
   if (raw === undefined) return settings;
   if (!isRecord(raw)) throw badRequest('settings must be an object');
   const { juniorModel, unreliable, flawRate } = raw;
@@ -37,7 +37,12 @@ export function parseSettings(raw: unknown): SessionSettings {
 
 export async function createSession(services: PracticeServices, body: unknown): Promise<CreateSessionResponse> {
   const input = isRecord(body) ? body : {};
-  const settings = parseSettings(input.settings);
+  // A real provider needs a real model id; the fake one keeps `fake-junior`.
+  const defaults =
+    services.provider.name === 'fake'
+      ? DEFAULT_SESSION_SETTINGS
+      : { ...DEFAULT_SESSION_SETTINGS, juniorModel: services.juniorModel };
+  const settings = parseSettings(input.settings, defaults);
   const scenario = await loadScenarioById(services.scenariosDir, input.scenarioId);
   const starter = starterDir(scenario);
   const jest = await fs.stat(path.join(starter, 'node_modules', 'jest')).catch(() => null);

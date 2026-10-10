@@ -47,3 +47,4 @@ export async function settled(owner: object, key: string): Promise<void> {
 export const testsKey = (sessionId: string) => `tests:${sessionId}`;
 export const juniorKey = (sessionId: string) => `junior:${sessionId}`;
 export const endKey = (sessionId: string) => `end:${sessionId}`;
+export const gradeKey = (sessionId: string) => `grade:${sessionId}`;

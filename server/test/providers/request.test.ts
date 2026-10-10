@@ -86,7 +86,7 @@ describe('buildJuniorRequest', () => {
     expect(req.purpose).toBe('junior');
     expect(req.model).toBe('test-model');
     expect(req.system).toBe(loadJuniorSystemPrompt('amazon-oa'));
-    expect(req.maxTokens).toBe(1024);
+    expect(req.maxTokens).toBe(4096);
     expect('temperature' in req).toBe(false);
   });
 
