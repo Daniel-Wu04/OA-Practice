@@ -1,0 +1,20 @@
+[
+  {
+    "id": "f-1",
+    "responseMessageId": "a3",
+    "blockIndex": 0,
+    "operator": "off-by-one",
+    "originalLine": "  const task = repo.findById(Number(req.params.id));",
+    "mutatedLine": "  const task = repo.findById(Number(req.params.id) + 1);",
+    "description": "looked up id + 1 instead of id"
+  },
+  {
+    "id": "f-2",
+    "responseMessageId": "a4",
+    "blockIndex": 0,
+    "operator": "flip-comparison",
+    "originalLine": "  const filter = completed === undefined ? {} : { completed: completed === 'true' };",
+    "mutatedLine": "  const filter = completed === undefined ? {} : { completed: completed !== 'true' };",
+    "description": "flipped the completed filter: `=== 'true'` → `!== 'true'`"
+  }
+]

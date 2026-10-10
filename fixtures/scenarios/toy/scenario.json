@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "toy",
+  "title": "Toy: tasks API",
+  "profile": "amazon-oa",
+  "summary": "Test fixture only: a tiny Express to-do API with failing tests.",
+  "timeLimitMinutes": 60,
+  "language": "javascript",
+  "testRunner": "jest",
+  "taskFile": "README.md",
+  "readOnlyPaths": ["README.md", "tests/"],
+  "visibleTestPaths": ["tests/"],
+  "stages": [
+    {
+      "id": "main",
+      "title": "Make the failing tests pass",
+      "description": "Fix the bugs in `src/` so that all tests pass.",
+      "aiAllowed": true
+    }
+  ],
+  "createdAt": "2026-10-10",
+  "author": "lead"
+}

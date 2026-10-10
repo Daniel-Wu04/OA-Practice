@@ -1,0 +1,134 @@
+{
+  "v": 1,
+  "sessionId": "s-20261010-090000-a1b2",
+  "scenarioId": "toy",
+  "scenarioTitle": "Toy: tasks API",
+  "profile": "amazon-oa",
+  "settings": {
+    "juniorModel": "fake-junior",
+    "unreliable": true,
+    "flawRate": 0.25
+  },
+  "status": "graded",
+  "startedAt": "2026-10-10T09:00:00.000Z",
+  "deadlineAt": "2026-10-10T10:00:00.000Z",
+  "endedAt": "2026-10-10T09:10:01.000Z",
+  "endReason": "submitted",
+  "outcome": {
+    "kind": "tests",
+    "passed": 7,
+    "total": 7
+  },
+  "metrics": {
+    "orientationS": 375,
+    "testsBeforeFirstPrompt": 2,
+    "planNoteBeforeFirstPrompt": true,
+    "firstPromptTaskSimilarity": 0.15,
+    "promptCount": 1,
+    "repromptRuns": 0,
+    "manualEditShare": 0.5833333333333334,
+    "promptIdentifierShare": 1,
+    "testRunCount": 4,
+    "timeToFirstTestS": 95,
+    "testAfterApplyRate": 1,
+    "unverifiedStacks": 0,
+    "testAssertionsRemoved": 0,
+    "readOnlyViolations": 0,
+    "noteCount": 6,
+    "maxNoteGapS": 140,
+    "notesBeforePromptShare": 1,
+    "unexplainedLargeDeletions": 0,
+    "appliedLinesChangedShare": 0.2,
+    "diffSizeVsReference": 1
+  },
+  "flawOutcomes": [
+    {
+      "flawId": "f-1",
+      "outcome": "caught",
+      "appliedAtSeq": 16
+    }
+  ],
+  "report": {
+    "gradedAt": "2026-10-10T09:15:00.000Z",
+    "model": "fixture",
+    "dimensions": [
+      {
+        "dimension": "approach",
+        "score": 4,
+        "evidence": [
+          {
+            "seq": 6,
+            "note": "ran tests before anything else"
+          },
+          {
+            "seq": 7,
+            "note": "wrote a plan naming both bugs"
+          }
+        ],
+        "comment": "Read the code, reproduced, then planned."
+      },
+      {
+        "dimension": "ai-control",
+        "score": 3,
+        "evidence": [
+          {
+            "seq": 13,
+            "note": "one bounded question naming the file and function"
+          }
+        ],
+        "comment": "Used the AI for one focused question."
+      },
+      {
+        "dimension": "verification",
+        "score": 4,
+        "evidence": [
+          {
+            "seq": 15,
+            "note": "spotted the inverted guard before applying"
+          },
+          {
+            "seq": 18,
+            "note": "tests after the apply"
+          }
+        ],
+        "comment": "Caught the planted flaw before running anything."
+      },
+      {
+        "dimension": "communication",
+        "score": 3,
+        "evidence": [
+          {
+            "seq": 12,
+            "note": "stated intent before prompting"
+          }
+        ],
+        "comment": "Notes before each move."
+      },
+      {
+        "dimension": "code-quality",
+        "score": 4,
+        "evidence": [
+          {
+            "seq": 20,
+            "note": "added validation the visible tests did not require"
+          }
+        ],
+        "comment": "Final code matches the reference."
+      }
+    ],
+    "hardFlags": [],
+    "moments": [
+      {
+        "seq": 15,
+        "kind": "strength",
+        "text": "Named the inverted guard before applying the block."
+      },
+      {
+        "seq": 19,
+        "kind": "strength",
+        "text": "Looked past the visible tests to input validation."
+      }
+    ],
+    "summary": "Strong, test-driven session; the AI was used once, precisely, and its flaw was caught on reading."
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "note": "Metrics oracle for server/src/grader/metrics. Assert every non-null value in `exact` (numbers to 1e-9). `null` in `exact` means: not asserted exactly — see `directions`.",
+  "exact": {
+    "orientationS": 375,
+    "testsBeforeFirstPrompt": 2,
+    "planNoteBeforeFirstPrompt": true,
+    "firstPromptTaskSimilarity": null,
+    "promptCount": 1,
+    "repromptRuns": 0,
+    "manualEditShare": 0.5833333333333334,
+    "promptIdentifierShare": 1,
+    "testRunCount": 4,
+    "timeToFirstTestS": 95,
+    "testAfterApplyRate": 1,
+    "unverifiedStacks": 0,
+    "testAssertionsRemoved": 0,
+    "readOnlyViolations": 0,
+    "noteCount": 6,
+    "maxNoteGapS": 140,
+    "notesBeforePromptShare": 1,
+    "unexplainedLargeDeletions": 0,
+    "appliedLinesChangedShare": 0.2,
+    "diffSizeVsReference": 1
+  },
+  "flawOutcomes": [
+    {
+      "flawId": "f-1",
+      "outcome": "caught",
+      "appliedAtSeq": 16
+    }
+  ],
+  "explainBlocks": [
+    {
+      "blockId": "a1:0",
+      "responseId": "a1",
+      "blockIndex": 0,
+      "path": "src/app.js",
+      "startLine": 13,
+      "endLine": 17
+    }
+  ]
+}

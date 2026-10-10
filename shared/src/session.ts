@@ -1,0 +1,61 @@
+import type { ProfileId } from './scenario';
+import type { SessionEndReason } from './events';
+import type { ComputedMetrics } from './metrics';
+import type { FlawOutcomeRecord } from './flaws';
+import type { GraderReport } from './grader';
+
+/** File and folder names inside a session directory: `<dataDir>/sessions/<id>/`. */
+export const SESSION_LAYOUT = {
+  events: 'events.jsonl',
+  summary: 'summary.json',
+  /** Injected flaws (secret until the session ends). */
+  flaws: 'flaws.json',
+  /** Answers to the explain check. */
+  explain: 'explain.json',
+  workspace: 'workspace',
+} as const;
+
+export interface SessionSettings {
+  /** Model id for the junior assistant; the default is chosen in M6. */
+  juniorModel: string;
+  /** "Unreliable junior": inject flaws into some code-bearing responses. */
+  unreliable: boolean;
+  /** Share (0–1) of code-bearing responses that get a flaw when `unreliable` is on. */
+  flawRate: number;
+}
+
+export const DEFAULT_SESSION_SETTINGS: SessionSettings = {
+  juniorModel: 'fake-junior',
+  unreliable: false,
+  flawRate: 0.25,
+};
+
+export type SessionStatus = 'active' | 'ended' | 'graded';
+
+export type OutcomeScore =
+  /** Amazon profile: visible + hidden tests passing in the final run. */
+  | { kind: 'tests'; passed: number; total: number }
+  /** Meta profile: stages cleared. */
+  | { kind: 'stages'; cleared: number; total: number };
+
+/** `summary.json`. Rewritten atomically (write a temp file, then rename). */
+export interface SessionSummary {
+  v: 1;
+  /** `s-YYYYMMDD-HHMMSS-<4 hex>` */
+  sessionId: string;
+  scenarioId: string;
+  scenarioTitle: string;
+  profile: ProfileId;
+  settings: SessionSettings;
+  status: SessionStatus;
+  startedAt: string;
+  /** startedAt + the scenario's time limit. */
+  deadlineAt: string;
+  endedAt?: string;
+  endReason?: SessionEndReason;
+  outcome?: OutcomeScore;
+  metrics?: ComputedMetrics;
+  /** Only after the session ends. */
+  flawOutcomes?: FlawOutcomeRecord[];
+  report?: GraderReport;
+}

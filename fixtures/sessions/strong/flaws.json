@@ -1,0 +1,11 @@
+[
+  {
+    "id": "f-1",
+    "responseMessageId": "a1",
+    "blockIndex": 0,
+    "operator": "invert-condition",
+    "originalLine": "  if (!task) return res.status(404).json({ error: 'Task not found' });",
+    "mutatedLine": "  if (task) return res.status(404).json({ error: 'Task not found' });",
+    "description": "inverted the 404 guard: `if (!task)` → `if (task)`"
+  }
+]

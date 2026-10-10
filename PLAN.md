@@ -136,6 +136,4 @@ Wave 1's size depends on Daniel's plan tier (Q5): the full wave on Max; about 4 
 
 ## Open questions
 
-Q1–Q4 are resolved (D15–D18).
-
-- **Q5 — Which plan tier (Pro, Max 5x, Max 20x)?** It sets Wave 1's size, and at M8 the cost estimate against the monthly credits.
+All resolved: Q1–Q4 became D15–D18. Q5 (plan tier): **Max 20x** — Wave 1 runs at full size, and M8 can draw on the monthly API credits.

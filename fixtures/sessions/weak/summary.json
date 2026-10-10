@@ -1,0 +1,141 @@
+{
+  "v": 1,
+  "sessionId": "s-20261010-100000-c3d4",
+  "scenarioId": "toy",
+  "scenarioTitle": "Toy: tasks API",
+  "profile": "amazon-oa",
+  "settings": {
+    "juniorModel": "fake-junior",
+    "unreliable": true,
+    "flawRate": 0.25
+  },
+  "status": "graded",
+  "startedAt": "2026-10-10T09:00:00.000Z",
+  "deadlineAt": "2026-10-10T10:00:00.000Z",
+  "endedAt": "2026-10-10T09:25:01.000Z",
+  "endReason": "submitted",
+  "outcome": {
+    "kind": "tests",
+    "passed": 5,
+    "total": 7
+  },
+  "metrics": {
+    "orientationS": 40,
+    "testsBeforeFirstPrompt": 0,
+    "planNoteBeforeFirstPrompt": false,
+    "firstPromptTaskSimilarity": 0.42,
+    "promptCount": 4,
+    "repromptRuns": 1,
+    "manualEditShare": 0,
+    "promptIdentifierShare": 0.5,
+    "testRunCount": 2,
+    "timeToFirstTestS": 600,
+    "testAfterApplyRate": 0.6666666666666666,
+    "unverifiedStacks": 1,
+    "testAssertionsRemoved": 0,
+    "readOnlyViolations": 0,
+    "noteCount": 0,
+    "maxNoteGapS": 1501,
+    "notesBeforePromptShare": 0,
+    "unexplainedLargeDeletions": 1,
+    "appliedLinesChangedShare": 0.03571428571428571,
+    "diffSizeVsReference": 0.7
+  },
+  "flawOutcomes": [
+    {
+      "flawId": "f-1",
+      "outcome": "caught",
+      "appliedAtSeq": 11
+    },
+    {
+      "flawId": "f-2",
+      "outcome": "shipped",
+      "appliedAtSeq": 16
+    }
+  ],
+  "report": {
+    "gradedAt": "2026-10-10T10:30:00.000Z",
+    "model": "fixture",
+    "dimensions": [
+      {
+        "dimension": "approach",
+        "score": 1,
+        "evidence": [
+          {
+            "seq": 3,
+            "note": "first action was pasting the task into the AI"
+          }
+        ],
+        "comment": "No reading or plan before prompting."
+      },
+      {
+        "dimension": "ai-control",
+        "score": 1,
+        "evidence": [
+          {
+            "seq": 5,
+            "note": "near-identical reprompt"
+          },
+          {
+            "seq": 14,
+            "note": "asked for a full rewrite"
+          }
+        ],
+        "comment": "Delegated the whole task."
+      },
+      {
+        "dimension": "verification",
+        "score": 1,
+        "evidence": [
+          {
+            "seq": 11,
+            "note": "second apply stacked on the first with no test run"
+          }
+        ],
+        "comment": "Shipped a planted flaw (capped at 1)."
+      },
+      {
+        "dimension": "communication",
+        "score": 1,
+        "evidence": [
+          {
+            "seq": 17,
+            "note": "20-line deletion with no note"
+          }
+        ],
+        "comment": "No notes at all."
+      },
+      {
+        "dimension": "code-quality",
+        "score": 2,
+        "evidence": [
+          {
+            "seq": 16,
+            "note": "whole file replaced by AI output"
+          }
+        ],
+        "comment": "Working but unreviewed AI rewrite."
+      }
+    ],
+    "hardFlags": [
+      {
+        "kind": "shipped-flaw",
+        "seq": 16,
+        "detail": "Flipped completed filter (`!== 'true'`) is in the final code."
+      }
+    ],
+    "moments": [
+      {
+        "seq": 3,
+        "kind": "improve",
+        "text": "Read the failing tests and form a plan before the first prompt."
+      },
+      {
+        "seq": 14,
+        "kind": "improve",
+        "text": "Ask for one change at a time instead of a full rewrite."
+      }
+    ],
+    "summary": "The AI did the work; the shipped filter flaw shows why each change needs reading and a test run."
+  }
+}

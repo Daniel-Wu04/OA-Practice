@@ -1,0 +1,59 @@
+{
+  "note": "Metrics oracle for server/src/grader/metrics. Assert every non-null value in `exact` (numbers to 1e-9). `null` in `exact` means: not asserted exactly — see `directions`.",
+  "exact": {
+    "orientationS": 40,
+    "testsBeforeFirstPrompt": 0,
+    "planNoteBeforeFirstPrompt": false,
+    "firstPromptTaskSimilarity": null,
+    "promptCount": 4,
+    "repromptRuns": 1,
+    "manualEditShare": 0,
+    "promptIdentifierShare": 0.5,
+    "testRunCount": 2,
+    "timeToFirstTestS": 600,
+    "testAfterApplyRate": 0.6666666666666666,
+    "unverifiedStacks": 1,
+    "testAssertionsRemoved": 0,
+    "readOnlyViolations": 0,
+    "noteCount": 0,
+    "maxNoteGapS": 1501,
+    "notesBeforePromptShare": 0,
+    "unexplainedLargeDeletions": 1,
+    "appliedLinesChangedShare": 0.03571428571428571,
+    "diffSizeVsReference": null
+  },
+  "flawOutcomes": [
+    {
+      "flawId": "f-1",
+      "outcome": "caught",
+      "appliedAtSeq": 11
+    },
+    {
+      "flawId": "f-2",
+      "outcome": "shipped",
+      "appliedAtSeq": 16
+    }
+  ],
+  "explainBlocks": [
+    {
+      "blockId": "a4:0",
+      "responseId": "a4",
+      "blockIndex": 0,
+      "path": "src/app.js",
+      "startLine": 1,
+      "endLine": 20
+    },
+    {
+      "blockId": "a3:0",
+      "responseId": "a3",
+      "blockIndex": 0,
+      "path": "src/app.js",
+      "startLine": 13,
+      "endLine": 17
+    }
+  ],
+  "directions": [
+    "weak.firstPromptTaskSimilarity > strong.firstPromptTaskSimilarity",
+    "weak.diffSizeVsReference is a finite number > 0"
+  ]
+}
