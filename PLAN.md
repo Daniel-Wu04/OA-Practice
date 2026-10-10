@@ -116,6 +116,16 @@ shared/   TypeScript types: scenario.json schema, log events, provider interface
 
 **Later, only after M9:** an in-app scenario generator (Opus via API), interviewer mode, a Gen AI fluency drill.
 
+### Status (2026-10-10)
+
+| | State |
+| --- | --- |
+| M1–M5, M7, M9 | Built and verified (server 475 tests, web 280 tests; end-to-end API check passed on a temp data dir). |
+| M6 | Stand-in comparison done ([research/junior-standins.md](research/junior-standins.md)); prompt tightened after round 1. **Model pick is Daniel's** (default `claude-haiku-5-5` in config). |
+| M7 | Stand-in grader check passed ([research/grader-standins.md](research/grader-standins.md)). |
+| M8 | Provider code built and tested against a mocked SDK. **No live call has been made; the first ones wait for Daniel's OK** (D8). |
+| Scenarios | 4 practice scenarios in `~/.local-practice/scenarios/` (2 Amazon-style, 2 Meta-style), all passing `pnpm validate`. |
+
 ## Build waves
 
 The milestones above are the done-criteria. The waves are the order they are built in.
