@@ -1,5 +1,5 @@
 import type { ScenarioListItem, ScenarioManifest } from './scenario';
-import type { ClientEvent, CodeBlock, SessionEndReason } from './events';
+import type { ClientEvent, CodeBlock, SessionEndReason, SessionEvent } from './events';
 import type { SessionSettings, SessionSummary } from './session';
 import type { TestRunResult } from './testing';
 import type { ExplainBlock } from './grader';
@@ -54,6 +54,8 @@ export interface SessionView {
   taskText: string;
   files: FileEntry[];
   currentStageId: string;
+  /** Notes so far, from the log (so a reloaded page shows them). */
+  notes: { at: string; text: string }[];
 }
 
 // GET /api/sessions/:id/file?path=…   → FileContentResponse
@@ -113,6 +115,8 @@ export interface ReportResponse {
   explainBlocks: ExplainBlock[];
   /** blockId → answer, once submitted. */
   explainAnswers: Record<string, string> | null;
+  /** The full log, for evidence links. Only served once the session has ended. */
+  events: SessionEvent[];
 }
 
 // POST /api/grader/:sessionId/explain — logs one explain_check event per answer
