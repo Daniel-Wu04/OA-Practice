@@ -1,3 +1,4 @@
+import type { Express } from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { EndSessionResponse, SessionEvent } from '@lp/shared';
@@ -55,4 +56,50 @@ describe('Meta stage gating', () => {
     },
     RUN_TIMEOUT,
   );
+});
+
+describe('the junior is told the current stage', () => {
+  const ask = (app: Express, id: string) =>
+    request(app).post(`/api/junior/${id}/messages`).send({ text: 'What now?', contextFiles: [] });
+  const lastContent = (provider: { calls: { messages: { content: string }[] }[] }) =>
+    provider.calls.at(-1)?.messages.at(-1)?.content ?? '';
+  const STAGE_1 = '</task>\n\n<stage number="1" of="2" title="Create">\nMake POST answer 201.\n</stage>\n\n';
+  const STAGE_2 = '</task>\n\n<stage number="2" of="2" title="Read">\nMake GET by id work.\n</stage>\n\n';
+
+  it(
+    'sends the stage-1 block, then the stage-2 block after the gate passes',
+    async () => {
+      const { app, dataDir, provider } = await makeApp();
+      await addToy(dataDir, 'toy-meta', (m) => {
+        m.profile = 'meta';
+        m.stages = [
+          { id: 'one', title: 'Create', description: 'Make POST answer 201.', aiAllowed: true, gateTests: [POST_201] },
+          { id: 'two', title: 'Read', description: 'Make GET by id work.', aiAllowed: true, gateTests: [GET_BY_ID] },
+        ];
+      });
+      const id = (await createSession(app, { scenarioId: 'toy-meta' })).summary.sessionId;
+
+      expect((await ask(app, id)).status).toBe(200);
+      expect(lastContent(provider)).toContain(STAGE_1);
+
+      await request(app).put(`/api/sessions/${id}/file`).send({ path: 'src/app.js', content: await fixedApp() });
+      expect((await request(app).post(`/api/sessions/${id}/tests`)).status).toBe(200);
+      expect((await request(app).get(`/api/sessions/${id}`)).body.currentStageId).toBe('two');
+
+      expect((await ask(app, id)).status).toBe(200);
+      expect(provider.calls).toHaveLength(2);
+      expect(lastContent(provider)).toContain(STAGE_2);
+      expect(lastContent(provider)).not.toContain('<stage number="1"');
+    },
+    RUN_TIMEOUT,
+  );
+
+  it('sends no stage block for a single-stage (Amazon) scenario', async () => {
+    const { app, provider } = await makeApp();
+    const id = (await createSession(app)).summary.sessionId;
+    expect((await ask(app, id)).status).toBe(200);
+    expect(provider.calls).toHaveLength(1);
+    expect(lastContent(provider)).toContain('<task>');
+    expect(lastContent(provider)).not.toContain('<stage');
+  });
 });

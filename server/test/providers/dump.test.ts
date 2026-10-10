@@ -70,4 +70,17 @@ describe('dump-junior-request main()', () => {
     await expect(main(['--question', 'Hi'])).rejects.toThrow(/Missing --scenario[\s\S]*Usage:/);
     await expect(main([])).rejects.toThrow(/Usage:/);
   });
+
+  it('--stage with the toy single stage adds no stage block', async () => {
+    const withStage = JSON.parse(await main(['--scenario', toy, '--question', 'Hi', '--stage', 'main'])) as CompletionRequest;
+    const without = JSON.parse(await main(['--scenario', toy, '--question', 'Hi'])) as CompletionRequest;
+    expect(withStage.messages[0]?.content).not.toContain('<stage');
+    expect(withStage).toEqual(without);
+  });
+
+  it('--stage with an unknown stage id is a usage error', async () => {
+    await expect(
+      main(['--scenario', toy, '--question', 'Hi', '--stage', 'nope']),
+    ).rejects.toThrow(/Unknown stage "nope"[\s\S]*Usage:/);
+  });
 });

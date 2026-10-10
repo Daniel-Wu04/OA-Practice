@@ -93,4 +93,51 @@ describe('buildJuniorRequest', () => {
   it('honours an explicit maxTokens', () => {
     expect(buildJuniorRequest({ ...base, maxTokens: 256 }).maxTokens).toBe(256);
   });
+
+  describe('the stage block', () => {
+    const stage = { index: 1, total: 3, title: 'Read', description: 'Make GET by id work.' };
+
+    it('goes right after the task, before the files and the question, for a 3-stage input', () => {
+      const req = buildJuniorRequest({
+        ...base,
+        stage,
+        contextFiles: [
+          { path: 'src/app.js', content: 'const a = 1;' },
+          { path: 'src/repo.js', content: 'const b = 2;' },
+        ],
+      });
+      expect(req.messages[0]).toEqual({
+        role: 'user',
+        content: [
+          '<task>',
+          'Fix the bugs.',
+          '</task>',
+          '',
+          '<stage number="2" of="3" title="Read">',
+          'Make GET by id work.',
+          '</stage>',
+          '',
+          '<file path="src/app.js">',
+          'const a = 1;',
+          '</file>',
+          '',
+          '<file path="src/repo.js">',
+          'const b = 2;',
+          '</file>',
+          '',
+          'What does findById compare?',
+        ].join('\n'),
+      });
+    });
+
+    it('is the same request as without a stage when there is only one stage', () => {
+      const single = buildJuniorRequest({ ...base, stage: { index: 0, total: 1, title: 'Main', description: 'Fix it.' } });
+      expect(single.messages[0]?.content).toBe('<task>\nFix the bugs.\n</task>\n\nWhat does findById compare?');
+      expect(single).toEqual(buildJuniorRequest(base));
+    });
+
+    it('is absent when no stage is given', () => {
+      expect(buildJuniorRequest(base).messages[0]?.content).not.toContain('<stage');
+    });
+  });
 });

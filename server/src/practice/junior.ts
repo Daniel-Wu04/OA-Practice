@@ -141,7 +141,9 @@ export function sendJuniorMessage(
     for (const p of message.contextFiles) files.push(await resolveFile(workspace, p));
 
     const events = await store.readEvents(sessionId);
-    const stage = manifest.stages.find((s) => s.id === currentStageId(events, manifest));
+    const stageId = currentStageId(events, manifest);
+    const stageIndex = manifest.stages.findIndex((s) => s.id === stageId);
+    const stage = manifest.stages[stageIndex];
     if (stage && !stage.aiAllowed) throw conflict(`The assistant is not available in stage "${stage.title}"`);
     const prompts = eventsOf(events, 'ai_prompt');
     if (prompts.length >= MAX_PROMPTS) {
@@ -163,6 +165,7 @@ export function sendJuniorMessage(
       model: summary.settings.juniorModel,
       taskText: stripTrailingNewlines(await readTaskText(scenario)),
       contextFiles,
+      stage: stage && { index: stageIndex, total: manifest.stages.length, title: stage.title, description: stage.description },
       history: buildHistory(events),
       userText: message.text,
     });
