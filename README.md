@@ -1,0 +1,81 @@
+# Local Practice
+
+A local, single-user simulator for AI-assisted coding interview rounds (Amazon's "Code Repository" OA task, Meta's AI-native round). You fix and extend a small repo against failing tests while a deliberately limited "junior AI dev" assistant helps. Every action is logged, and at the end you get your test score, process metrics and (with the API enabled) a coaching report.
+
+The design and every decision behind it are in [PLAN.md](PLAN.md); the research is in [research/](research/); the grading rubric is [docs/rubric.md](docs/rubric.md).
+
+## Requirements
+
+- macOS or Linux, Node 24, pnpm (via `corepack enable pnpm`).
+- Practice scenarios in `~/.local-practice/scenarios/` (created by Claude Code sessions — see "New scenarios").
+
+## Run it
+
+```sh
+pnpm install
+pnpm dev            # server on 127.0.0.1:5180, app on http://127.0.0.1:5173
+```
+
+Open <http://127.0.0.1:5173>, pick a scenario, and practise. Both processes listen on `127.0.0.1` only — nothing on your network can reach them.
+
+Your data (scenarios, session logs, workspaces) lives in `~/.local-practice/`, outside the repo, so solutions never show up in git or in your editor's file tree. Change it with `PRACTICE_DATA_DIR` in `.env`.
+
+## A session
+
+1. **Read first.** The task is in the bottom-left "Task" tab; the code is in the editor. Run the tests before you ask the AI anything.
+2. **Narrate** in the Notes box as you go — what you're checking, why, and what you'll do next.
+3. **Use the junior AI** on the right: attach the files it should see, ask bounded questions. It explains, narrows down and writes small, specific snippets, but won't hand you the fix. **Apply** inserts its code at your cursor.
+4. **Unreliable junior** (a checkbox on the home page) secretly plants a subtle bug in some of its code answers. Catching them is part of the score.
+5. **Submit** (or let the timer run out). Hidden tests run, you explain one or two blocks of AI code you kept, and the report opens.
+
+## The AI provider
+
+| `PRACTICE_PROVIDER` | What answers | Cost |
+| --- | --- | --- |
+| `fake` (default) | An offline canned assistant — good for trying the UI | Free |
+| `anthropic` | Claude via the Anthropic API | API credits |
+
+To use the API, create `.env` in the repo root (it is git-ignored):
+
+```sh
+PRACTICE_PROVIDER=anthropic
+PRACTICE_ANTHROPIC_API_KEY=<your key>
+PRACTICE_JUNIOR_MODEL=claude-haiku-5-5     # or claude-sonnet-5-5
+PRACTICE_GRADER_MODEL=claude-sonnet-5-5
+```
+
+- **Use a key from your personal Console organization** — the one linked to your Claude plan, so Max's monthly API credits pay for it. Never a work key.
+- **Set a spend limit** in the Console, so the worst case is "the app stops answering".
+- **Never name it `ANTHROPIC_API_KEY`.** Claude Code always uses that variable when it is set, which would silently move your own Claude Code usage onto API billing. The server warns at start-up if it sees it.
+- **Rough cost** (estimates at current list prices, 2026-10): a junior message is about $0.001 on Haiku 5.5 or $0.02 on Sonnet 5.5; grading a session is about $0.04 on Sonnet 5.5. A full practice session is cents.
+
+Guardrails in the code: one message in flight per session, at most 60 junior messages per session, one grading per session, capped output tokens, no automatic retry loops. Token usage is shown under each assistant message and on the report.
+
+## Terms
+
+This app is for one person on their own machine. It calls the Anthropic API with your own key and never reads, stores or forwards Claude login credentials. If it ever became multi-user or hosted, each user would need their own API key under Anthropic's Commercial Terms, and the app must not use "Claude" or "Anthropic" in its name or logo. Background: [research/claude-code-integration.md](research/claude-code-integration.md).
+
+## New scenarios
+
+Scenarios are written by an Opus agent in a Claude Code session ("make me a new Amazon-style debug scenario" / "a new Meta-style multi-stage one"), following the format in [docs/contracts.md](docs/contracts.md). The agent's report to you stays spoiler-free. Check any scenario with:
+
+```sh
+pnpm validate <scenario-id>      # or a path to a scenario folder
+```
+
+It confirms the visible tests fail on the starter and every test passes on the hidden reference.
+
+## Development
+
+```sh
+pnpm test                # all tests (run `pnpm fixtures:install` once first)
+pnpm typecheck
+node fixtures/sessions/build.mjs    # regenerate the scripted strong/weak session fixtures
+```
+
+- `server/` — Express API: scenarios, sessions, test runner, junior assistant, metrics, grader.
+- `web/` — React + Vite + Monaco UI.
+- `shared/` — types shared by both (the contracts).
+- `fixtures/` — a toy scenario and scripted sessions used by tests (never used for practice).
+
+Builders never make live model calls: tests use a fake provider, and prompts are tuned with stand-in agents first ([research/junior-standins.md](research/junior-standins.md), [research/grader-standins.md](research/grader-standins.md)).
