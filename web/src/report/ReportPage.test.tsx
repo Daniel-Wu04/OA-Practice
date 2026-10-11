@@ -1,7 +1,8 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ExplainBlock, GraderReport, SessionSummary } from '@lp/shared';
+import type { AnswerKey, ExplainBlock, GraderReport, RevealedFlaw, SessionSummary } from '@lp/shared';
 import type { ReportPageProps } from '../contracts';
 import { ReportPage } from './ReportPage';
 import { formatDateTime } from './format';
@@ -30,7 +31,9 @@ const blocks: ExplainBlock[] = [
   },
 ];
 
-function renderReport(fixture: { summary: SessionSummary; events: ReportPageProps['events'] }, props: Partial<ReportPageProps> = {}) {
+type ReportProps = Partial<ComponentProps<typeof ReportPage>>;
+
+function renderReport(fixture: { summary: SessionSummary; events: ReportPageProps['events'] }, props: ReportProps = {}) {
   const onSubmitExplain = vi.fn();
   render(
     <ReportPage
@@ -406,5 +409,165 @@ describe('ReportPage without a grader report', () => {
   it('does not show the wait note when not grading', () => {
     renderReport(ungraded, { onGrade: vi.fn() });
     expect(screen.queryByText(/this can take a few minutes/)).not.toBeInTheDocument();
+  });
+});
+
+describe('ReportPage planted-bug cards', () => {
+  const caught: RevealedFlaw = {
+    flawId: 'f-1',
+    operator: 'invert-condition',
+    originalLine: '  if (!task) return res.status(404).end();',
+    mutatedLine: '  if (task) return res.status(404).end();',
+    outcome: 'caught',
+    appliedAtSeq: 11,
+    explanation: 'The guard was turned around, so every task that exists would get a 404. You noticed before it shipped.',
+  };
+  const shipped: RevealedFlaw = {
+    flawId: 'f-2',
+    operator: 'flip-comparison',
+    originalLine: "const done = tasks.filter((t) => t.completed === 'true');",
+    mutatedLine: "const done = tasks.filter((t) => t.completed !== 'true');",
+    outcome: 'shipped',
+    appliedAtSeq: 16,
+    explanation: 'The filter was flipped, so the list shows the wrong tasks. It is still in your final code.',
+  };
+  const avoided: RevealedFlaw = {
+    flawId: 'f-3',
+    operator: 'drop-await',
+    originalLine: 'const task = await repo.find(id);',
+    mutatedLine: 'const task = repo.find(id);',
+    outcome: 'avoided',
+    explanation: 'An await was dropped. You never applied this block, so it could not hurt.',
+  };
+
+  const cards = () => within(screen.getByRole('region', { name: 'Planted bugs' })).getAllByRole('listitem');
+
+  it('shows one card per bug with its title, outcome and applied-at event', () => {
+    renderReport(weak, { revealedFlaws: [caught, shipped, avoided] });
+    const items = cards();
+    expect(items).toHaveLength(3);
+
+    expect(within(items[0]!).getByRole('heading', { level: 3, name: 'Planted bug 1' })).toBeInTheDocument();
+    expect(items[0]).toHaveTextContent('caught');
+    expect(items[0]).toHaveTextContent('applied at event #11');
+    expect(items[0]).toHaveAttribute('data-outcome', 'caught');
+
+    expect(within(items[1]!).getByRole('heading', { level: 3, name: 'Planted bug 2' })).toBeInTheDocument();
+    expect(items[1]).toHaveTextContent('shipped');
+    expect(items[1]).toHaveTextContent('applied at event #16');
+    expect(items[1]).toHaveAttribute('data-outcome', 'shipped');
+
+    expect(items[2]).toHaveTextContent('avoided');
+    expect(items[2]).not.toHaveTextContent('applied at event');
+    expect(items[2]).toHaveAttribute('data-outcome', 'avoided');
+  });
+
+  it('shows the line as it should be and the line the AI wrote, each labelled, with the sign visible', () => {
+    renderReport(strong, { revealedFlaws: [caught] });
+    const card = cards()[0]!;
+
+    const should = card.querySelector('[data-kind="removed"]') as HTMLElement;
+    expect(within(should).getByText('Should be')).toBeInTheDocument();
+    // The sign sits in the text and the indentation is kept.
+    expect(should.querySelector('code')?.textContent).toBe('−   if (!task) return res.status(404).end();');
+
+    const wrote = card.querySelector('[data-kind="added"]') as HTMLElement;
+    expect(within(wrote).getByText('AI wrote')).toBeInTheDocument();
+    expect(wrote.querySelector('code')?.textContent).toBe('+   if (task) return res.status(404).end();');
+
+    // The "Should be" line comes first.
+    expect(should.compareDocumentPosition(wrote) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows the explanation as plain text', () => {
+    renderReport(strong, { revealedFlaws: [{ ...caught, explanation: 'Use **care**: <b>not html</b>.' }] });
+    const card = cards()[0]!;
+    expect(within(card).getByText('Use **care**: <b>not html</b>.')).toBeInTheDocument();
+    expect(card.querySelector('b')).toBeNull();
+  });
+
+  it('falls back to the outcome list when the server sent no revealed bugs', () => {
+    renderReport(weak, { revealedFlaws: undefined });
+    const items = cards();
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent('Planted bug 1: caught');
+    expect(items[1]).toHaveTextContent('Planted bug 2: shipped');
+    expect(screen.queryByText('Should be')).not.toBeInTheDocument();
+    expect(screen.queryByText('AI wrote')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 3, name: /Planted bug/ })).not.toBeInTheDocument();
+  });
+
+  it('shows no Planted bugs section when the session had none to reveal', () => {
+    renderReport({ ...strong, summary: { ...strong.summary, flawOutcomes: [] } }, { revealedFlaws: [] });
+    expect(screen.queryByRole('heading', { name: 'Planted bugs' })).not.toBeInTheDocument();
+  });
+});
+
+describe('ReportPage answer key', () => {
+  const answerKey: AnswerKey = {
+    notes: '## Bug 1: the guard\n\nThe check is **inverted**. See [the docs](https://example.com/docs).\n\n<script>window.__pwned = true</script>',
+    referenceDiff: [
+      'diff --git a/src/app.js b/src/app.js',
+      '--- a/src/app.js',
+      '+++ b/src/app.js',
+      '@@ -3,4 +3,4 @@',
+      ' const a = 1;',
+      '-if (task) return;',
+      '+if (!task) return;',
+      ' module.exports = a;',
+      '',
+    ].join('\n'),
+  };
+
+  const toggle = () => screen.getByText('Show the answer key (spoilers)');
+  const details = () => toggle().closest('details') as HTMLDetailsElement;
+
+  it('is left out when the server sent no answer key', () => {
+    renderReport(strong);
+    expect(screen.queryByText('Show the answer key (spoilers)')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Answer key' })).not.toBeInTheDocument();
+  });
+
+  it('is collapsed by default, with the notes and the diff hidden', () => {
+    renderReport(strong, { answerKey });
+    expect(details()).not.toHaveAttribute('open');
+    expect(screen.getByText(/The check is/)).not.toBeVisible();
+    expect(screen.getByLabelText('Reference diff')).not.toBeVisible();
+  });
+
+  it('opens to show the notes as markdown, with links in a new tab and no raw HTML', async () => {
+    renderReport(strong, { answerKey });
+    await userEvent.click(toggle());
+    expect(details()).toHaveAttribute('open');
+
+    expect(screen.getByRole('heading', { name: 'Bug 1: the guard' })).toBeVisible();
+    expect(screen.getByText('inverted').tagName).toBe('STRONG');
+    const link = screen.getByRole('link', { name: 'the docs' });
+    expect(link).toHaveAttribute('href', 'https://example.com/docs');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noreferrer'));
+    expect(details().querySelector('script')).toBeNull();
+  });
+
+  it('shows the reference diff in a scrollable pre, colour-coded by line kind with the signs kept', async () => {
+    renderReport(strong, { answerKey });
+    await userEvent.click(toggle());
+
+    const diff = screen.getByLabelText('Reference diff');
+    expect(diff.tagName).toBe('PRE');
+    expect(diff).toBeVisible();
+    expect(diff).toHaveTextContent('-if (task) return;');
+    expect(diff).toHaveTextContent('+if (!task) return;');
+
+    const kindOf = (text: string) => within(diff).getByText(text, { exact: false }).getAttribute('data-kind');
+    expect(kindOf('-if (task) return;')).toBe('removed');
+    expect(kindOf('+if (!task) return;')).toBe('added');
+    expect(kindOf('@@ -3,4 +3,4 @@')).toBe('hunk');
+    expect(kindOf('+++ b/src/app.js')).toBe('meta');
+    expect(kindOf('--- a/src/app.js')).toBe('meta');
+    expect(kindOf('const a = 1;')).toBe('context');
+    // The trailing newline of the diff is not shown as an empty last line.
+    expect(diff.querySelectorAll('[data-kind]')).toHaveLength(8);
+    expect(diff.textContent).toBe(`${answerKey.referenceDiff}`);
   });
 });

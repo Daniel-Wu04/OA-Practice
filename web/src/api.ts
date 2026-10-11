@@ -8,6 +8,7 @@ import type {
   EndSessionResponse,
   FileContentResponse,
   GradeResponse,
+  ListCoachMessagesResponse,
   ListJuniorMessagesResponse,
   ListScenariosResponse,
   ListSessionsResponse,
@@ -15,6 +16,8 @@ import type {
   RunTestsResponse,
   SaveFileRequest,
   SaveFileResponse,
+  SendCoachMessageRequest,
+  SendCoachMessageResponse,
   SendJuniorMessageRequest,
   SendJuniorMessageResponse,
   SessionEndReason,
@@ -127,6 +130,17 @@ export function sendJuniorMessage(
   body: SendJuniorMessageRequest,
 ): Promise<SendJuniorMessageResponse> {
   return request('POST', `/api/junior/${enc(sessionId)}/messages`, body);
+}
+
+/** 409 while the session is still active. */
+export function listCoachMessages(sessionId: string): Promise<ListCoachMessagesResponse> {
+  return request('GET', `/api/coach/${enc(sessionId)}/messages`);
+}
+
+/** 409 while active or while another question is in flight, 429 after the question cap, 502/503 on provider problems. */
+export function sendCoachMessage(sessionId: string, text: string): Promise<SendCoachMessageResponse> {
+  const body: SendCoachMessageRequest = { text };
+  return request('POST', `/api/coach/${enc(sessionId)}/messages`, body);
 }
 
 export function getReport(sessionId: string): Promise<ReportResponse> {

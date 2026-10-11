@@ -10,11 +10,13 @@ import {
   getSession,
   getStarterFile,
   gradeSession,
+  listCoachMessages,
   listJuniorMessages,
   listScenarios,
   listSessions,
   runTests,
   saveFile,
+  sendCoachMessage,
   sendJuniorMessage,
   submitExplain,
 } from './api';
@@ -135,5 +137,31 @@ describe('ApiError', () => {
   it('still produces a message when there is no status text either', async () => {
     mockFetch({ 'GET /api/sessions': { status: 500 } });
     await expect(listSessions()).rejects.toMatchObject({ status: 500, message: 'Request failed (500)' });
+  });
+});
+
+describe('coach routes', () => {
+  it('GETs the coach messages with an encoded id', async () => {
+    const { fetchMock } = mockFetch({ 'GET /api/coach/a%20b/messages': { body: [{ messageId: 'm1' }] } });
+    await expect(listCoachMessages('a b')).resolves.toEqual([{ messageId: 'm1' }]);
+    expect(lastInit(fetchMock)).toEqual({ url: '/api/coach/a%20b/messages', init: { method: 'GET' } });
+  });
+
+  it('POSTs the question as { text } and returns the prompt and response', async () => {
+    const reply = { prompt: { messageId: 'u1' }, response: { messageId: 'a1' } };
+    const { calls } = mockFetch({ 'POST /api/coach/a%20b/messages': { body: reply } });
+    await expect(sendCoachMessage('a b', 'Why?')).resolves.toEqual(reply);
+    expect(calls.map((c) => [c.method, c.path, c.body])).toEqual([
+      ['POST', '/api/coach/a%20b/messages', { text: 'Why?' }],
+    ]);
+  });
+
+  it('rejects with the server message and status on a 429', async () => {
+    mockFetch({ 'POST /api/coach/s1/messages': { status: 429, body: { error: 'Question limit reached' } } });
+    await expect(sendCoachMessage('s1', 'Why?')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 429,
+      message: 'Question limit reached',
+    });
   });
 });

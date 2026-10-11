@@ -1,12 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, errorMessage, getReport, gradeSession, submitExplain } from '../api';
+import type { JuniorMessageView } from '@lp/shared';
+import {
+  ApiError,
+  errorMessage,
+  getReport,
+  gradeSession,
+  listCoachMessages,
+  sendCoachMessage,
+  submitExplain,
+} from '../api';
 import { useResource } from '../hooks/useResource';
-import { ReportPage } from '../report';
+import { CoachPanel, ReportPage } from '../report';
 import { LoadError, Loading, NotFound } from '../ui/LoadState';
 import { ToastList, useToasts } from '../ui/Toasts';
 import { navigate, sessionHash } from './navigate';
 
 const isStatus = (error: unknown, status: number) => error instanceof ApiError && error.status === status;
+
+const COACH_FALLBACK_LABEL = 'Coach';
+
+/** The model that answered last, or a plain label while the chat is empty. */
+function coachModelLabel(messages: JuniorMessageView[]): string {
+  return messages.findLast((message) => message.role === 'assistant' && message.model)?.model ?? COACH_FALLBACK_LABEL;
+}
 
 export function ReportRoute({ sessionId }: { sessionId: string }) {
   const { state, reload, setData } = useResource(() => getReport(sessionId), sessionId);
@@ -14,6 +30,10 @@ export function ReportRoute({ sessionId }: { sessionId: string }) {
   const submittingRef = useRef(false);
   const [grading, setGrading] = useState(false);
   const gradingRef = useRef(false);
+  // Loaded beside the report; a failure here leaves the report usable.
+  const coach = useResource(() => listCoachMessages(sessionId), sessionId);
+  const [asking, setAsking] = useState(false);
+  const askingRef = useRef(false);
   const { toasts, show: toast, dismiss } = useToasts();
 
   // 409: the session is still running, so there is no report yet.
@@ -59,6 +79,23 @@ export function ReportRoute({ sessionId }: { sessionId: string }) {
     }
   }
 
+  /** One question at a time: the server answers 409 while another is in flight. */
+  async function onAsk(text: string) {
+    if (askingRef.current || coach.state.status !== 'ready') return;
+    const history = coach.state.data;
+    askingRef.current = true;
+    setAsking(true);
+    try {
+      const { prompt, response } = await sendCoachMessage(sessionId, text);
+      coach.setData([...history, prompt, response]);
+    } catch (error) {
+      toast(errorMessage(error));
+    } finally {
+      askingRef.current = false;
+      setAsking(false);
+    }
+  }
+
   return (
     <>
       {submitError && (
@@ -74,7 +111,25 @@ export function ReportRoute({ sessionId }: { sessionId: string }) {
         grading={grading}
         onGrade={report.gradingAvailable ? () => void onGrade() : undefined}
         onSubmitExplain={(answers) => void onSubmitExplain(answers)}
+        revealedFlaws={report.revealedFlaws}
+        answerKey={report.answerKey}
       />
+      {coach.state.status === 'ready' && (
+        <CoachPanel
+          messages={coach.state.data}
+          sending={asking}
+          modelLabel={coachModelLabel(coach.state.data)}
+          onSend={(text) => void onAsk(text)}
+        />
+      )}
+      {coach.state.status === 'error' && (
+        <p role="status" className="route-error">
+          Could not load the coach chat: {errorMessage(coach.state.error)}{' '}
+          <button type="button" onClick={coach.reload}>
+            Retry
+          </button>
+        </p>
+      )}
       <ToastList toasts={toasts} onDismiss={dismiss} />
     </>
   );

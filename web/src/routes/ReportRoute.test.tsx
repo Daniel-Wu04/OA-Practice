@@ -1,7 +1,7 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ExplainBlock, ReportResponse } from '@lp/shared';
+import type { ExplainBlock, JuniorMessageView, ReportResponse } from '@lp/shared';
 import { strong } from '../report/testData';
 import { ReportRoute } from './ReportRoute';
 import { deferred, mockFetch, resetLocation } from './testUtils';
@@ -11,6 +11,7 @@ const ID = strong.summary.sessionId;
 const REPORT = `/api/grader/${ID}/report`;
 const EXPLAIN = `/api/grader/${ID}/explain`;
 const GRADE = `/api/grader/${ID}/grade`;
+const COACH = `/api/coach/${ID}/messages`;
 
 const block: ExplainBlock = {
   blockId: 'a1:0',
@@ -147,7 +148,13 @@ describe('ReportRoute grading', () => {
     expect(screen.queryByText(/this can take a few minutes/)).not.toBeInTheDocument();
     expect(callsTo('GET', REPORT)).toHaveLength(2);
     expect(callsTo('POST', GRADE)).toHaveLength(1);
-    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([`GET ${REPORT}`, `POST ${GRADE}`, `GET ${REPORT}`]);
+    // The coach history loads once, beside the first report fetch.
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      `GET ${REPORT}`,
+      `GET ${COACH}`,
+      `POST ${GRADE}`,
+      `GET ${REPORT}`,
+    ]);
   });
 
   it('toasts the server message when grading fails and lets the candidate try again', async () => {
@@ -166,5 +173,167 @@ describe('ReportRoute grading', () => {
 
     await user.click(screen.getByRole('button', { name: 'Grade this session' }));
     await waitFor(() => expect(callsTo('POST', GRADE)).toHaveLength(2));
+  });
+});
+
+describe('ReportRoute planted-bug reveal', () => {
+  it('passes the revealed bugs and the answer key through to the report', async () => {
+    mockFetch({
+      [`GET ${REPORT}`]: {
+        body: report({
+          revealedFlaws: [
+            {
+              flawId: 'f-1',
+              operator: 'invert-condition',
+              originalLine: 'if (!task) return res.status(404).end();',
+              mutatedLine: 'if (task) return res.status(404).end();',
+              outcome: 'caught',
+              appliedAtSeq: 16,
+              explanation: 'The guard was inverted.',
+            },
+          ],
+          answerKey: { notes: 'Two bugs in the tasks API.', referenceDiff: '-old\n+new\n' },
+        }),
+      },
+      [`GET ${COACH}`]: { body: [] },
+    });
+    render(<ReportRoute sessionId={ID} />);
+    expect(await screen.findByRole('heading', { level: 3, name: 'Planted bug 1' })).toBeInTheDocument();
+    expect(screen.getByText('The guard was inverted.')).toBeInTheDocument();
+    expect(screen.getByText('Show the answer key (spoilers)')).toBeInTheDocument();
+  });
+});
+
+describe('ReportRoute coach', () => {
+  const at = '2026-10-10T10:00:00.000Z';
+  const asked: JuniorMessageView = { messageId: 'c-u1', role: 'user', text: 'What went wrong?', at };
+  const answered: JuniorMessageView = {
+    messageId: 'c-a1',
+    role: 'assistant',
+    text: 'The **guard** was inverted.',
+    at,
+    model: 'claude-sonnet-5-5',
+    usage: { inputTokens: 1200, outputTokens: 340 },
+  };
+  const nextPrompt: JuniorMessageView = { messageId: 'c-u2', role: 'user', text: 'How do I spot that sooner?', at };
+  const nextResponse: JuniorMessageView = {
+    messageId: 'c-a2',
+    role: 'assistant',
+    text: 'Run the tests before you apply anything.',
+    at,
+    model: 'claude-sonnet-5-5-next',
+    usage: { inputTokens: 2000, outputTokens: 80 },
+  };
+
+  const conversation = () => screen.getByRole('log', { name: 'Conversation' });
+
+  it('loads the earlier conversation below the report and labels it with the answering model', async () => {
+    const { callsTo } = mockFetch({
+      [`GET ${REPORT}`]: { body: report() },
+      [`GET ${COACH}`]: { body: [asked, answered] },
+    });
+    render(<ReportRoute sessionId={ID} />);
+    const heading = await screen.findByRole('heading', { name: 'Ask the coach' });
+
+    expect(callsTo('GET', COACH)).toHaveLength(1);
+    const grader = screen.getByRole('heading', { name: 'Grader report' });
+    expect(grader.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(conversation()).getByText('What went wrong?')).toBeInTheDocument();
+    expect(within(conversation()).getByText('guard').tagName).toBe('STRONG');
+    expect(within(conversation()).getByText('1.2k in · 340 out tokens')).toBeInTheDocument();
+    expect(screen.getByText('claude-sonnet-5-5')).toBeInTheDocument();
+  });
+
+  it('says Coach while the conversation is empty and offers the example questions', async () => {
+    mockFetch({ [`GET ${REPORT}`]: { body: report() }, [`GET ${COACH}`]: { body: [] } });
+    render(<ReportRoute sessionId={ID} />);
+    await screen.findByRole('heading', { name: 'Ask the coach' });
+    expect(screen.getByText('Coach')).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Example questions' })).getAllByRole('button')).toHaveLength(3);
+  });
+
+  it('sends the question, shows Thinking… meanwhile, then appends the prompt and the response', async () => {
+    const reply = deferred<Reply>();
+    const { callsTo } = mockFetch({
+      [`GET ${REPORT}`]: { body: report() },
+      [`GET ${COACH}`]: { body: [asked, answered] },
+      [`POST ${COACH}`]: () => reply.promise,
+    });
+    const user = userEvent.setup();
+    render(<ReportRoute sessionId={ID} />);
+    const input = await screen.findByRole('textbox', { name: 'Ask the coach' });
+    await user.type(input, '  How do I spot that sooner?  ');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(await screen.findByText('Thinking…')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Ask the coach' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    expect(callsTo('POST', COACH)).toHaveLength(1);
+    expect(callsTo('POST', COACH)[0]?.body).toEqual({ text: 'How do I spot that sooner?' });
+
+    reply.resolve({ body: { prompt: nextPrompt, response: nextResponse } });
+    expect(await within(conversation()).findByText('Run the tests before you apply anything.')).toBeInTheDocument();
+    expect(within(conversation()).getByText('How do I spot that sooner?')).toBeInTheDocument();
+    // The earlier turns stay, and the label follows the latest answer.
+    expect(within(conversation()).getByText('What went wrong?')).toBeInTheDocument();
+    expect(screen.getByText('claude-sonnet-5-5-next')).toBeInTheDocument();
+    expect(screen.queryByText('Thinking…')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Ask the coach' })).toBeEnabled();
+    expect(screen.getByRole('textbox', { name: 'Ask the coach' })).toHaveValue('');
+    expect(callsTo('POST', COACH)).toHaveLength(1);
+  });
+
+  it('sends an example question when it is clicked', async () => {
+    const { callsTo } = mockFetch({
+      [`GET ${REPORT}`]: { body: report() },
+      [`GET ${COACH}`]: { body: [] },
+      [`POST ${COACH}`]: { body: { prompt: nextPrompt, response: nextResponse } },
+    });
+    const user = userEvent.setup();
+    render(<ReportRoute sessionId={ID} />);
+    await user.click(await screen.findByRole('button', { name: 'Explain the bugs in this scenario simply.' }));
+
+    expect(await within(conversation()).findByText('Run the tests before you apply anything.')).toBeInTheDocument();
+    expect(callsTo('POST', COACH)[0]?.body).toEqual({ text: 'Explain the bugs in this scenario simply.' });
+    expect(screen.queryByRole('list', { name: 'Example questions' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [429, 'You have used all 40 questions for this session'],
+    [502, 'The model provider returned an error'],
+  ])('toasts the server message on a %i and leaves the conversation as it was', async (status, error) => {
+    const { callsTo } = mockFetch({
+      [`GET ${REPORT}`]: { body: report() },
+      [`GET ${COACH}`]: { body: [asked, answered] },
+      [`POST ${COACH}`]: { status, body: { error } },
+    });
+    const user = userEvent.setup();
+    render(<ReportRoute sessionId={ID} />);
+    await user.type(await screen.findByRole('textbox', { name: 'Ask the coach' }), 'One more question');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(error);
+    expect(screen.queryByText('Thinking…')).not.toBeInTheDocument();
+    expect(within(conversation()).getAllByRole('article')).toHaveLength(2);
+    expect(screen.getByRole('textbox', { name: 'Ask the coach' })).toBeEnabled();
+    expect(callsTo('POST', COACH)).toHaveLength(1);
+  });
+
+  it('keeps the report and offers Retry when the conversation cannot be loaded', async () => {
+    const { routes } = mockFetch({
+      [`GET ${REPORT}`]: { body: report() },
+      [`GET ${COACH}`]: { status: 500, body: { error: 'Coach store unavailable' } },
+    });
+    const user = userEvent.setup();
+    render(<ReportRoute sessionId={ID} />);
+    expect(await screen.findByRole('status')).toHaveTextContent('Could not load the coach chat: Coach store unavailable');
+    expect(screen.getByRole('heading', { level: 1, name: 'Toy: tasks API' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Ask the coach' })).not.toBeInTheDocument();
+
+    routes[`GET ${COACH}`] = { body: [asked, answered] };
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('heading', { name: 'Ask the coach' })).toBeInTheDocument();
+    expect(within(conversation()).getByText('What went wrong?')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });

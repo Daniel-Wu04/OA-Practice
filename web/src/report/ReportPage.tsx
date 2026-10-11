@@ -1,18 +1,19 @@
 import { useId } from 'react';
-import type { FlawOutcome } from '@lp/shared';
+import type { AnswerKey as AnswerKeyData, RevealedFlaw } from '@lp/shared';
 import type { ReportPageProps } from '../contracts';
+import { AnswerKey } from './AnswerKey';
 import { ExplainCheck } from './ExplainCheck';
 import { GraderSection } from './GraderSection';
 import { MetricsTable } from './MetricsTable';
-import { cx } from './cx';
+import { PlantedBugs } from './PlantedBugs';
 import { formatDateTime, formatOutcome } from './format';
 import { END_REASON_LABELS } from './labels';
 import styles from './ReportPage.module.css';
 
-const FLAW_CLASS: Record<FlawOutcome, string | undefined> = {
-  caught: styles.flawCaught,
-  avoided: styles.flawAvoided,
-  shipped: styles.flawShipped,
+/** `ReportPageProps` plus the post-session reveal; both are absent until the session has ended. */
+type ReportPageViewProps = ReportPageProps & {
+  revealedFlaws?: RevealedFlaw[];
+  answerKey?: AnswerKeyData;
 };
 
 export function ReportPage({
@@ -23,12 +24,16 @@ export function ReportPage({
   events,
   grading,
   onGrade,
-}: ReportPageProps) {
+  revealedFlaws,
+  answerKey,
+}: ReportPageViewProps) {
   const flawsId = useId();
+  const answerKeyId = useId();
   const explainId = useId();
   const metricsId = useId();
   const graderId = useId();
   const flawOutcomes = summary.flawOutcomes ?? [];
+  const showFlaws = (revealedFlaws ?? flawOutcomes).length > 0;
 
   return (
     <div className={styles.page}>
@@ -40,21 +45,17 @@ export function ReportPage({
         <p className={styles.headline}>{summary.outcome ? formatOutcome(summary.outcome) : 'Outcome not available'}</p>
       </header>
 
-      {flawOutcomes.length > 0 && (
+      {showFlaws && (
         <section aria-labelledby={flawsId}>
           <h2 id={flawsId}>Planted bugs</h2>
-          <ul className={styles.flawList}>
-            {flawOutcomes.map((flaw, i) => (
-              <li key={flaw.flawId} className={cx(styles.flaw, FLAW_CLASS[flaw.outcome])} data-outcome={flaw.outcome}>
-                <strong>
-                  Planted bug {i + 1}: {flaw.outcome}
-                </strong>
-                {flaw.appliedAtSeq !== undefined && (
-                  <span className={styles.muted}> · applied at event #{flaw.appliedAtSeq}</span>
-                )}
-              </li>
-            ))}
-          </ul>
+          <PlantedBugs revealedFlaws={revealedFlaws} flawOutcomes={flawOutcomes} />
+        </section>
+      )}
+
+      {answerKey && (
+        <section aria-labelledby={answerKeyId}>
+          <h2 id={answerKeyId}>Answer key</h2>
+          <AnswerKey answerKey={answerKey} />
         </section>
       )}
 
