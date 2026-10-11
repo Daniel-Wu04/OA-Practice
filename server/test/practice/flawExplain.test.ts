@@ -28,7 +28,7 @@ const WHAT_CHANGED: Record<MutationOperator, string> = {
 
 const WHAT_IT_MEANT: Record<FlawOutcome, string> = {
   avoided: "You never used this code, so it didn't affect you.",
-  caught: 'You used it but it was gone from your final code — nice catch.',
+  caught: 'You used it, but it is not in your final code. Check whether you fixed it yourself or a later change replaced it.',
   shipped:
     'It was still in your final code. Reading each AI change and running the tests right after would have caught it.',
 };
