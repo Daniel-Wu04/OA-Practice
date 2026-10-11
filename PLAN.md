@@ -42,6 +42,16 @@ This section is the one home for rulings. Other docs point here.
 | D27 | **Native macOS app** `Local Practice.app` (Swift + WebKit, built with the installed Xcode `swiftc`, no new npm dependency): opening it starts the server as a child process and shows the site in its own window; closing the window or ⌘Q stops the server; the server also exits if the app dies. The server serves the built web app in this mode. `pnpm app:build` builds and installs into `~/Applications`. Links open in the default browser; a port already in use is reported, not doubled. | Daniel, 2026-10-10: "open and close with this app". A Chrome `--app` window was rejected: Chrome keeps running after its last window closes, so it can't own the server's lifecycle. |
 | D28 | **Research check, then 3 more planted-bug operators:** a researcher ranks which AI mistakes AI-assisted rounds actually expect candidates to catch; then add deterministic operators `drop-guard` (remove a validation/not-found check), `weaken-assertion` (when the AI writes a test), `hallucinated-method` (a plausible non-existent method). Over-engineering and inefficient approaches are left to the model, not planted. | Daniel, 2026-10-10, after asking whether planted bugs match what's tested: today's 6 operators cover one reported category (subtle slips) only. |
 | D29 | **In-app scenario generator deferred.** New scenarios keep coming from Opus agents in Claude Code sessions (on the plan, validated, spoiler-free). | Daniel, 2026-10-10: "in app gen later". |
+| D30 | **Learning first: three modes, chosen when a session starts — Learn → Practice → Test.** Learn: no timer, coach panel open during the session, playbook + hint ladders always available, planted-bug badge, no score (debrief instead). Practice: timer shown but no hard stop, coach and hints on request and counted, graded with hints listed. Test: today's mode (hard limit, coach only after submitting, no hints, graded). | Daniel, 2026-10-10, after first using the native app: "the main idea of this app is to give myself a learning environment at first that leads into a practice/test env". Help fades step by step so Practice shows whether the learning held. |
+| D31 | **Dedicated learning scenarios** (`kind: 'learning'` in the manifest): smaller, 2–3 bugs, written to teach, each with authored hints. Practice and Test use the other scenarios. Start with one Amazon-style and one Meta-style learning scenario, written by Opus agents (D29 process). | Daniel, 2026-10-10. A scenario learned with hints would measure memory, not skill, if tested later; the four existing scenarios stay unspoiled. |
+| D32 | **Authored guidance, not generated:** (a) one shared **playbook** — read the task, run the tests and read failures, write a plan note, ask a scoped question naming a file or function, read AI code before applying, run tests after each apply, note what changed, submit — each step ticked automatically from session events; (b) a **three-level hint ladder per scenario bug** (nudge → where → fix), written by the scenario's author. The coach (model) answers free-form questions. | Daniel, 2026-10-10. Authored help is free, identical every time, and a level-1 hint can't over-reveal; the playbook mirrors the rubric (docs/rubric.md). |
+| D33 | **Planted bugs in Learn mode:** unreliable junior always on at flaw rate 0.5; the code card shows "⚠ This answer contains a planted bug — find it before you apply"; a deterministic three-level ladder (kind of bug, in the D24 explanation text → highlight the changed line → show the original line); a playbook tick "Caught a planted bug". No badge or planted-bug hints in Practice or Test. | Daniel, 2026-10-10. The app knows the exact mutation, so this needs no model call. Spotting planted bugs unprompted is the skill Practice and Test measure. |
+| D34 | **Topic roadmap** (NeetCode-style, for AI-assisted rounds — not DSA): a fixed topic list in shared code; topic 0 is **the AI-assisted workflow**, then Validation & guards → Types & coercion + REST contracts → Boundaries & logic slips → Tests that lie → Invented APIs and async; later Reading the requirements and Performance at scale (Meta stages 2–3). Two tracks share the topics: Amazon OA (debug an API) and Meta (build in stages). Manifests list `topics` from that list (the validator rejects others); each hint-ladder entry names its topic; each planted-bug operator maps to a topic. The home page shows the roadmap with learned / practised / tested marks; the report links a topic where a bug shipped to its learning scenario. | Lead ruling, delegated by Daniel ("whatever you think would be best for me"), 2026-10-10. Order follows research/ai-mistakes.md and research/industry.md §5: interviewers grade the process as much as the bugs, so the workflow comes first. |
+| D35 | **In-session coach** (Learn: panel open; Practice: on request, each question counted): sees the task, the playbook state, the session log so far and the answer key; explains concepts freely but **never reveals more about a scenario bug than the highest hint level the candidate has opened**; Sonnet 5.5 with conversation caching. | Lead ruling, 2026-10-10 (delegated). The candidate can always open the next hint level, so the coach never needs to leak; a fixed boundary is testable with stand-ins. |
+| D36 | **End of a Learn session costs no model call:** the report shows a deterministic debrief (playbook checklist, scenario and planted bugs found, hints used); the coach chat is there for more. | Lead ruling, 2026-10-10 (delegated). Keeps model spend on demand. |
+| D37 | **Leave session** in every mode: ends the session as `abandoned` — no final hidden-test run, no grading — kept in History and marked. | Daniel's "cancel button that cancels and exits", 2026-10-10; semantics are a lead ruling. |
+| D38 | **Layout and polish:** the report scrolls results on the left with the coach fixed on the right (stacked on narrow windows); the home page is the D34 roadmap on top and Practice/Test scenarios by track below; mode choice moves into a Start dialog (replaces the "Unreliable junior" checkbox); a simple drawn app icon built by `pnpm app:build`. | Daniel, 2026-10-10 walkthrough: "clean up the ui ux for the home page", "give the app a img or logo", coach "side by side … static". Details are lead rulings. |
+| D39 | **First live check done** (2026-10-10, personal key, 4 calls, ~$0.05): junior refusal and scoped answer, grade, coach — all passed. Fixes from it (commit f57fbe3): prompt caching per purpose (junior caches system prompt + task as a second system block; grader none; coach conversation), the automatic final test run is labelled as not the candidate's, and models say "Run tests", never `npm test`. Still open: the scenario task texts themselves say `npm test` (small spoiler-free follow-up). New model paths from D35 get one reviewed live batch at the end of the learning track (D26 still applies). | Daniel approved each call, 2026-10-10. |
 
 ## Architecture
 
@@ -125,17 +135,31 @@ shared/   TypeScript types: scenario.json schema, log events, provider interface
 
 **Later, only after M9:** an in-app scenario generator (Opus via API; deferred by D29), interviewer mode, a Gen AI fluency drill.
 
+### Learning track (D30–D38)
+
+One step at a time; each step's file list goes to Daniel for "go" first.
+
+| | Step | Done when |
+| --- | --- | --- |
+| L1 | Topics + scenario format | `shared` holds the topic list and operator→topic map; manifests take `kind` and `topics`; a hint-ladder file format exists; `pnpm validate` checks topics, ladders (3 levels per scenario bug) and learning-scenario rules; existing scenarios still validate. |
+| L2 | Learn mode | Mode chosen at session start; playbook panel ticks from events; hint ladders; planted-bug badge + ladder; in-session coach on the fake provider with the D35 boundary checked by stand-ins; Leave session (D37); Learn debrief on the report (D36). |
+| L3 | Two learning scenarios | An Opus agent writes one Amazon-style and one Meta-style learning scenario with hint ladders; both pass `pnpm validate`; the lead sees only spoiler-free reports. |
+| L4 | Practice mode | Soft timer; hints and coach questions counted; graded; report lists hints per bug. |
+| L5 | Home roadmap + polish | Roadmap home page with progress marks; Start dialog; report two-column layout; app icon (D38). |
+| L6 | Live batch | One reviewed batch of live calls for the in-session coach (D26). |
+
 ### Status (2026-10-10)
 
 | | State |
 | --- | --- |
 | M1–M5, M7, M9 | Built and verified (server 475 tests, web 280 tests; end-to-end API check passed on a temp data dir). |
-| M6 | Stand-in comparison done ([research/junior-standins.md](research/junior-standins.md)); prompt tightened after round 1. **Model pick is Daniel's** (default `claude-haiku-5-5` in config). |
+| M6 | Stand-in comparison done ([research/junior-standins.md](research/junior-standins.md)); prompt tightened after round 1. Model picked: Sonnet 5.5 (D23). |
 | M7 | Stand-in grader check passed ([research/grader-standins.md](research/grader-standins.md)). |
-| M8 | Provider code built and tested against a mocked SDK. **No live call has been made; the first ones wait for Daniel's OK** (D8). |
+| M8 | Built; first live check passed and its fixes landed (D39). |
 | Scenarios | 4 practice scenarios in `~/.local-practice/scenarios/` (2 Amazon-style, 2 Meta-style), all passing `pnpm validate`. |
 | After M9 | Sonnet junior default (D23), bug reveal + answer key (D24), coach chat (D25) built and verified (server 556 tests, web 315); stand-in checks in research/junior-standins.md and research/coach-standins.md. |
-| Next | D28 research check → 3 new planted-bug operators; D27 native app. Live API calls last (D26). |
+| D27, D28 | Native app and 3 new planted-bug operators built and verified (server 742 tests, web 315); first live check passed (D39). |
+| Next | Learning track L1 (topics + scenario format). Small follow-up: scenario task texts say `npm test`. |
 
 ## Build waves
 
