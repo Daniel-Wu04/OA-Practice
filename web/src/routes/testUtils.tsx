@@ -125,6 +125,8 @@ export function makeManifest(overrides: Partial<ScenarioManifest> = {}): Scenari
     stages: [{ id: 'main', title: 'Fix the API', description: 'Make the tests pass.', aiAllowed: true }],
     createdAt: '2026-10-10',
     author: 'lead',
+    kind: 'practice',
+    topics: [],
     ...overrides,
   };
 }

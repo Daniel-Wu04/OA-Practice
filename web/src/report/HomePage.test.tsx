@@ -17,6 +17,7 @@ const scenarios: ScenarioListItem[] = [
     summary: 'Fix two bugs in a small tasks API.',
     timeLimitMinutes: 60,
     stageCount: 1,
+    kind: 'practice',
     valid: true,
   },
   {
@@ -26,6 +27,7 @@ const scenarios: ScenarioListItem[] = [
     summary: 'Three stages on a cart service.',
     timeLimitMinutes: 45,
     stageCount: 3,
+    kind: 'practice',
     valid: true,
   },
   {
@@ -35,6 +37,7 @@ const scenarios: ScenarioListItem[] = [
     summary: 'Has a malformed manifest.',
     timeLimitMinutes: 30,
     stageCount: 0,
+    kind: 'practice',
     valid: false,
     problem: 'scenario.json is not valid JSON',
   },

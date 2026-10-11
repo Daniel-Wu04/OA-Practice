@@ -13,6 +13,7 @@ const scenario: ScenarioListItem = {
   summary: 'Fix two bugs in a small tasks API.',
   timeLimitMinutes: 60,
   stageCount: 1,
+  kind: 'practice',
   valid: true,
 };
 const active = makeSummary({ sessionId: 's-active', scenarioTitle: 'Live one', status: 'active' });

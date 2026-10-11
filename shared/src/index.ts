@@ -1,4 +1,5 @@
 export * from './scenario';
+export * from './topics';
 export * from './testing';
 export * from './events';
 export * from './session';

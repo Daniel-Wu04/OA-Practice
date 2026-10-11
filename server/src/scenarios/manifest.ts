@@ -1,8 +1,8 @@
-import type { ProfileId, ScenarioManifest, StageSpec } from '@lp/shared';
+import { isTopicId, type ProfileId, type ScenarioKind, type ScenarioManifest, type StageSpec, type TopicId } from '@lp/shared';
 
 export type ParseResult = { ok: true; manifest: ScenarioManifest } | { ok: false; problem: string };
 
-const KEBAB_CASE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const KEBAB_CASE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const PROFILES: readonly ProfileId[] = ['amazon-oa', 'meta'];
 
 const fail = (problem: string): ParseResult => ({ ok: false, problem });
@@ -89,6 +89,23 @@ export function parseManifest(json: unknown, folderName: string): ParseResult {
   const author = text(m.author);
   if (author === undefined) return fail('Field "author" must be a non-empty string.');
 
+  let kind: ScenarioKind = 'practice';
+  if (m.kind !== undefined) {
+    if (m.kind !== 'learning' && m.kind !== 'practice') return fail('Field "kind" must be "learning" or "practice".');
+    kind = m.kind;
+  }
+
+  const topics: TopicId[] = [];
+  if (m.topics !== undefined) {
+    if (!isStringArray(m.topics)) return fail('Field "topics" must be an array of strings.');
+    for (const raw of m.topics) {
+      if (!isTopicId(raw)) return fail(`Field "topics" has an unknown topic "${raw}".`);
+      if (topics.includes(raw)) return fail(`Field "topics" has a duplicate topic "${raw}".`);
+      topics.push(raw);
+    }
+  }
+  if (kind === 'learning' && topics.length === 0) return fail('A learning scenario must list at least one topic.');
+
   return {
     ok: true,
     manifest: {
@@ -106,6 +123,8 @@ export function parseManifest(json: unknown, folderName: string): ParseResult {
       stages,
       createdAt,
       author,
+      kind,
+      topics,
     },
   };
 }

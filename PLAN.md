@@ -143,7 +143,7 @@ One step at a time; each step's file list goes to Daniel for "go" first.
 | --- | --- | --- |
 | L1 | Topics + scenario format | `shared` holds the topic list and operator→topic map; manifests take `kind` and `topics`; a hint-ladder file format exists; `pnpm validate` checks topics, ladders (3 levels per scenario bug) and learning-scenario rules; existing scenarios still validate. |
 | L2 | Learn mode | Mode chosen at session start; playbook panel ticks from events; hint ladders; planted-bug badge + ladder; in-session coach on the fake provider with the D35 boundary checked by stand-ins; Leave session (D37); Learn debrief on the report (D36). |
-| L3 | Two learning scenarios | An Opus agent writes one Amazon-style and one Meta-style learning scenario with hint ladders; both pass `pnpm validate`; the lead sees only spoiler-free reports. |
+| L3 | Two learning scenarios + ladders for the existing four | An Opus agent writes one Amazon-style and one Meta-style learning scenario with hint ladders, and adds `topics` and a `hints.json` to each of the four practice scenarios (Practice mode's hints come from them); all six pass `pnpm validate`; the lead sees only spoiler-free reports. |
 | L4 | Practice mode | Soft timer; hints and coach questions counted; graded; report lists hints per bug. |
 | L5 | Home roadmap + polish | Roadmap home page with progress marks; Start dialog; report two-column layout; app icon (D38). |
 | L6 | Live batch | One reviewed batch of live calls for the in-session coach (D26). |

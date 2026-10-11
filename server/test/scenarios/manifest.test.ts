@@ -12,7 +12,7 @@ describe('parseManifest', () => {
   it('accepts the toy manifest unchanged', async () => {
     const json = await toyJson();
     const res = parseManifest(json, 'toy');
-    expect(res).toEqual({ ok: true, manifest: json });
+    expect(res).toEqual({ ok: true, manifest: { ...json, kind: 'practice', topics: [] } });
   });
 
   it('accepts a meta scenario with several stages and gateTests', async () => {
@@ -86,5 +86,50 @@ describe('parseManifest', () => {
     const res = parseManifest(json, 'toy');
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.problem).toMatch(/"profile"/);
+  });
+});
+
+describe('parseManifest kind and topics', () => {
+  it('defaults to a practice scenario with no topics when both are omitted', async () => {
+    const res = parseManifest(await toyJson(), 'toy');
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.manifest).toMatchObject({ kind: 'practice', topics: [] });
+  });
+
+  it('accepts kind practice with topics', async () => {
+    const json = await toyJson();
+    json.kind = 'practice';
+    json.topics = ['rest-contracts', 'workflow'];
+    const res = parseManifest(json, 'toy');
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.manifest).toMatchObject({ kind: 'practice', topics: ['rest-contracts', 'workflow'] });
+  });
+
+  it('accepts a learning scenario with at least one topic', async () => {
+    const json = await toyJson();
+    json.kind = 'learning';
+    json.topics = ['validation-guards'];
+    const res = parseManifest(json, 'toy');
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.manifest).toMatchObject({ kind: 'learning', topics: ['validation-guards'] });
+  });
+
+  const broken: [string, (m: Record<string, any>) => void, RegExp][] = [
+    ['an unknown kind', (m) => (m.kind = 'test'), /Field "kind" must be "learning" or "practice"\./],
+    ['a kind that is not a string', (m) => (m.kind = 1), /Field "kind" must be "learning" or "practice"\./],
+    ['topics that are not an array', (m) => (m.topics = 'boundaries'), /Field "topics"/],
+    ['topics holding a non-string', (m) => (m.topics = ['boundaries', 3]), /Field "topics"/],
+    ['an unknown topic', (m) => (m.topics = ['boundaries', 'foo']), /Field "topics" has an unknown topic "foo"\./],
+    ['a duplicate topic', (m) => (m.topics = ['boundaries', 'async', 'boundaries']), /Field "topics" has a duplicate topic "boundaries"\./],
+    ['a learning scenario with no topics field', (m) => (m.kind = 'learning'), /A learning scenario must list at least one topic\./],
+    ['a learning scenario with an empty topics list', (m) => ((m.kind = 'learning'), (m.topics = [])), /A learning scenario must list at least one topic\./],
+  ];
+
+  it.each(broken)('rejects %s', async (_label, mutate, pattern) => {
+    const json = await toyJson();
+    mutate(json);
+    const res = parseManifest(json, 'toy');
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.problem).toMatch(pattern);
   });
 });

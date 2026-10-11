@@ -11,6 +11,7 @@ import {
 import { readManifestFile } from './catalog';
 import { walkFiles } from './files';
 import { errorCode, errorMessage, exists, isDirectory, isFile } from './fsutil';
+import { readHintsFile } from './hints';
 import { safeJoin } from './paths';
 import type { LoadedScenario } from './types';
 import { createWorkspace, prepareFinalRun } from './workspace';
@@ -26,7 +27,7 @@ export interface ValidationRunOptions {
 export type ValidationRunFn = (o: ValidationRunOptions) => Promise<TestRunResult>;
 
 const SKIPPED = 'skipped: earlier check failed';
-const LATER_CHECKS = ['tests-unchanged', 'hidden-not-in-starter', 'starter-fails', 'reference-passes'] as const;
+const LATER_CHECKS = ['tests-unchanged', 'hidden-not-in-starter', 'starter-fails', 'reference-passes', 'hints'] as const;
 
 const ok = (name: string, detail: string): ValidationCheck => ({ name, ok: true, detail });
 const bad = (name: string, detail: string): ValidationCheck => ({ name, ok: false, detail });
@@ -191,6 +192,33 @@ function checkReferencePasses(outcome: RunOutcome, visibleTotal: number): Valida
   return ok('reference-passes', `All ${r.total} tests pass on the reference (${visibleTotal} visible, ${r.total - visibleTotal} hidden).`);
 }
 
+async function checkHints(dir: string, manifest: ScenarioManifest, referenceRun: TestRunResult | undefined): Promise<ValidationCheck> {
+  const file = SCENARIO_LAYOUT.hints;
+  const read = await readHintsFile(dir);
+  if (!read.present) {
+    return manifest.kind === 'learning'
+      ? bad('hints', `A learning scenario needs ${file}.`)
+      : ok('hints', `No ${file} (optional for practice scenarios).`);
+  }
+  if (!read.result.ok) return bad('hints', read.result.problem);
+  const { bugs } = read.result.hints;
+  if (manifest.kind === 'learning' && (bugs.length < 2 || bugs.length > 3)) {
+    return bad('hints', `A learning scenario needs 2–3 bugs in ${file} (found ${bugs.length}).`);
+  }
+  if (!referenceRun?.completed) return bad('hints', 'Cannot check hint tests: the reference run did not complete.');
+  const known = new Set(referenceRun.tests.map((t) => t.id));
+  const listed = [...new Set(bugs.flatMap((b) => b.tests))];
+  const unknown = listed.filter((id) => !known.has(id));
+  if (unknown.length > 0) {
+    const more = unknown.length > 3 ? ` and ${unknown.length - 3} more` : '';
+    return bad('hints', `Unknown test ids in ${file}: ${unknown.slice(0, 3).join(', ')}${more}.`);
+  }
+  return ok(
+    'hints',
+    `${count(bugs.length, 'bug')} with 3 hint levels each; all ${listed.length} listed ${listed.length === 1 ? 'test exists' : 'tests exist'}.`,
+  );
+}
+
 export async function validateScenario(scenarioDir: string, run: ValidationRunFn): Promise<ValidationReport> {
   const dir = path.resolve(scenarioDir);
   // Checks 1-3 always run so the author sees every structural problem at once.
@@ -219,6 +247,7 @@ export async function validateScenario(scenarioDir: string, run: ValidationRunFn
   );
   if ('result' in referenceOutcome) report.referenceRun = referenceOutcome.result;
   checks.push(checkReferencePasses(referenceOutcome, report.starterRun?.total ?? 0));
+  checks.push(await checkHints(dir, manifest, report.referenceRun));
 
   report.ok = checks.every((c) => c.ok);
   return report;

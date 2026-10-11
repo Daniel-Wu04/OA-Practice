@@ -1,13 +1,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ValidationReport } from '@lp/shared';
+import type { TestRunResult, ValidationReport } from '@lp/shared';
 import { validateScenario } from '../../src/scenarios/index';
+import type { ValidationRunFn } from '../../src/scenarios/validate';
 import { makeFakeRun, makeToyRoot, removeTmpDirs, runResult } from './helpers';
 
 afterEach(removeTmpDirs);
 
-const NAMES = ['manifest', 'layout', 'deps', 'tests-unchanged', 'hidden-not-in-starter', 'starter-fails', 'reference-passes'];
+const NAMES = ['manifest', 'layout', 'deps', 'tests-unchanged', 'hidden-not-in-starter', 'starter-fails', 'reference-passes', 'hints'];
 const SKIPPED = 'skipped: earlier check failed';
 
 function check(report: ValidationReport, name: string) {
@@ -21,7 +22,7 @@ function failedNames(report: ValidationReport): string[] {
 }
 
 describe('validateScenario', () => {
-  it('passes all 7 checks on the toy scenario', async () => {
+  it('passes all 8 checks on the toy scenario', async () => {
     const { toyDir } = await makeToyRoot();
     const { run, cwds } = makeFakeRun();
     const report = await validateScenario(toyDir, run);
@@ -62,7 +63,7 @@ describe('validateScenario', () => {
     }
   });
 
-  it('fails manifest on an id mismatch and skips checks 4-7', async () => {
+  it('fails manifest on an id mismatch and skips checks 4-8', async () => {
     const { toyDir } = await makeToyRoot();
     const file = path.join(toyDir, 'scenario.json');
     const json = JSON.parse(await fs.readFile(file, 'utf8'));
@@ -71,7 +72,7 @@ describe('validateScenario', () => {
     const report = await validateScenario(toyDir, run);
     expect(report.ok).toBe(false);
     expect(check(report, 'manifest').detail).toMatch(/"id"/);
-    expect(failedNames(report)).toEqual(['manifest', 'tests-unchanged', 'hidden-not-in-starter', 'starter-fails', 'reference-passes']);
+    expect(failedNames(report)).toEqual(['manifest', 'tests-unchanged', 'hidden-not-in-starter', 'starter-fails', 'reference-passes', 'hints']);
     for (const name of NAMES.slice(3)) expect(check(report, name)).toEqual({ name, ok: false, detail: SKIPPED });
     expect(cwds).toEqual([]);
     expect(report.starterRun).toBeUndefined();
@@ -85,12 +86,12 @@ describe('validateScenario', () => {
     expect(check(report, 'manifest').detail).toMatch(/README\.md/);
   });
 
-  it('fails layout without reference/ and skips checks 4-7', async () => {
+  it('fails layout without reference/ and skips checks 4-8', async () => {
     const { toyDir } = await makeToyRoot();
     await fs.rm(path.join(toyDir, 'reference'), { recursive: true });
     const { run, cwds } = makeFakeRun();
     const report = await validateScenario(toyDir, run);
-    expect(failedNames(report)).toEqual(['layout', 'tests-unchanged', 'hidden-not-in-starter', 'starter-fails', 'reference-passes']);
+    expect(failedNames(report)).toEqual(['layout', 'tests-unchanged', 'hidden-not-in-starter', 'starter-fails', 'reference-passes', 'hints']);
     expect(check(report, 'layout').detail).toContain('reference/');
     expect(check(report, 'tests-unchanged').detail).toBe(SKIPPED);
     expect(cwds).toEqual([]);
@@ -104,12 +105,12 @@ describe('validateScenario', () => {
     expect(check(report, 'layout').detail).toMatch(/\*\.test\.js/);
   });
 
-  it('fails deps without starter/node_modules/jest and skips checks 4-7', async () => {
+  it('fails deps without starter/node_modules/jest and skips checks 4-8', async () => {
     const { toyDir } = await makeToyRoot();
     await fs.rm(path.join(toyDir, 'starter', 'node_modules'), { recursive: true });
     const { run, cwds } = makeFakeRun();
     const report = await validateScenario(toyDir, run);
-    expect(failedNames(report)).toEqual(['deps', 'tests-unchanged', 'hidden-not-in-starter', 'starter-fails', 'reference-passes']);
+    expect(failedNames(report)).toEqual(['deps', 'tests-unchanged', 'hidden-not-in-starter', 'starter-fails', 'reference-passes', 'hints']);
     expect(check(report, 'deps').detail).toMatch(/npm install/);
     expect(cwds).toEqual([]);
   });
@@ -184,5 +185,175 @@ describe('validateScenario', () => {
     expect(check(r3, 'starter-fails').detail).toMatch(/boom/);
     expect(check(r3, 'reference-passes')).toMatchObject({ ok: false });
     expect(r3.ok).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------- check 8: hints
+
+/** The ids the real jest runner gives the toy's seven reference tests. */
+const TOY_TEST_IDS = [
+  'tests/tasks.test.js > tasks API GET /tasks returns an empty list at first',
+  'tests/tasks.test.js > tasks API POST /tasks creates a task and returns 201',
+  'tests/tasks.test.js > tasks API GET /tasks/:id returns the task',
+  'tests/tasks.test.js > tasks API GET /tasks/:id returns 404 for a missing task',
+  'tests/tasks.hidden.test.js > tasks API (hidden) POST /tasks without a title returns 400',
+  'tests/tasks.hidden.test.js > tasks API (hidden) GET /tasks?completed=false returns only open tasks',
+  'tests/tasks.hidden.test.js > tasks API (hidden) GET /tasks/abc returns 404',
+];
+
+/** The fake runner, with the toy's real test ids instead of "test N". */
+function makeToyIdRun(): ValidationRunFn {
+  const { run } = makeFakeRun();
+  return async (o) => {
+    const r = await run(o);
+    return { ...r, tests: r.tests.map((t, i) => ({ ...t, id: TOY_TEST_IDS[i] ?? t.id })) };
+  };
+}
+
+function bug(id: string, topic: string, tests: string[]) {
+  return { id, topic, hints: ['Nudge.', 'Where.', 'Fix.'], tests };
+}
+
+async function writeHints(toyDir: string, bugs: unknown[]) {
+  await fs.writeFile(path.join(toyDir, 'hints.json'), JSON.stringify({ schemaVersion: 1, bugs }));
+}
+
+async function makeLearning(toyDir: string) {
+  const file = path.join(toyDir, 'scenario.json');
+  const json = JSON.parse(await fs.readFile(file, 'utf8'));
+  await fs.writeFile(file, JSON.stringify({ ...json, kind: 'learning', topics: ['rest-contracts', 'validation-guards'] }));
+}
+
+const TWO_BUGS = [
+  bug('wrong-status', 'rest-contracts', [TOY_TEST_IDS[1] as string]),
+  bug('missing-title', 'validation-guards', [TOY_TEST_IDS[4] as string, TOY_TEST_IDS[2] as string]),
+];
+
+describe('validateScenario check 8: hints', () => {
+  it('is ok for a practice scenario without hints.json', async () => {
+    const { toyDir } = await makeToyRoot();
+    const report = await validateScenario(toyDir, makeFakeRun().run);
+    expect(check(report, 'hints')).toEqual({ name: 'hints', ok: true, detail: 'No hints.json (optional for practice scenarios).' });
+    expect(report.ok).toBe(true);
+  });
+
+  it('is ok for a practice scenario with a valid hints.json of one bug', async () => {
+    const { toyDir } = await makeToyRoot();
+    await writeHints(toyDir, [bug('wrong-status', 'rest-contracts', [TOY_TEST_IDS[1] as string])]);
+    const report = await validateScenario(toyDir, makeToyIdRun());
+    expect(check(report, 'hints')).toEqual({ name: 'hints', ok: true, detail: '1 bug with 3 hint levels each; all 1 listed test exists.' });
+  });
+
+  it('is bad for a learning scenario without hints.json', async () => {
+    const { toyDir } = await makeToyRoot();
+    await makeLearning(toyDir);
+    const report = await validateScenario(toyDir, makeFakeRun().run);
+    expect(failedNames(report)).toEqual(['hints']);
+    expect(check(report, 'hints').detail).toBe('A learning scenario needs hints.json.');
+    expect(report.ok).toBe(false);
+  });
+
+  it('is ok for a learning scenario with two valid bugs whose tests are real toy test ids', async () => {
+    const { toyDir } = await makeToyRoot();
+    await makeLearning(toyDir);
+    await writeHints(toyDir, TWO_BUGS);
+    const report = await validateScenario(toyDir, makeToyIdRun());
+    expect(report.checks.filter((c) => !c.ok)).toEqual([]);
+    expect(check(report, 'hints').detail).toBe('2 bugs with 3 hint levels each; all 3 listed tests exist.');
+    expect(report.ok).toBe(true);
+  });
+
+  it('is bad for a learning scenario with one bug', async () => {
+    const { toyDir } = await makeToyRoot();
+    await makeLearning(toyDir);
+    await writeHints(toyDir, TWO_BUGS.slice(0, 1));
+    const report = await validateScenario(toyDir, makeToyIdRun());
+    expect(failedNames(report)).toEqual(['hints']);
+    expect(check(report, 'hints').detail).toBe('A learning scenario needs 2–3 bugs in hints.json (found 1).');
+  });
+
+  it('is bad for a learning scenario with four bugs', async () => {
+    const { toyDir } = await makeToyRoot();
+    await makeLearning(toyDir);
+    await writeHints(toyDir, [
+      bug('one', 'rest-contracts', [TOY_TEST_IDS[1] as string]),
+      bug('two', 'validation-guards', [TOY_TEST_IDS[4] as string]),
+      bug('three', 'types-coercion', [TOY_TEST_IDS[2] as string]),
+      bug('four', 'logic-slips', [TOY_TEST_IDS[3] as string]),
+    ]);
+    const report = await validateScenario(toyDir, makeToyIdRun());
+    expect(failedNames(report)).toEqual(['hints']);
+    expect(check(report, 'hints').detail).toBe('A learning scenario needs 2–3 bugs in hints.json (found 4).');
+  });
+
+  it('is bad when a listed test id is not in the reference run', async () => {
+    const { toyDir } = await makeToyRoot();
+    await writeHints(toyDir, [bug('wrong-status', 'rest-contracts', [TOY_TEST_IDS[1] as string, 'tests/tasks.test.js > nope'])]);
+    const report = await validateScenario(toyDir, makeToyIdRun());
+    expect(failedNames(report)).toEqual(['hints']);
+    expect(check(report, 'hints').detail).toBe('Unknown test ids in hints.json: tests/tasks.test.js > nope.');
+  });
+
+  it('lists at most 3 unknown test ids', async () => {
+    const { toyDir } = await makeToyRoot();
+    await writeHints(toyDir, [bug('wrong-status', 'rest-contracts', ['u1', 'u2', 'u3', 'u4', 'u5'])]);
+    const report = await validateScenario(toyDir, makeToyIdRun());
+    const detail = check(report, 'hints').detail;
+    expect(detail).toBe('Unknown test ids in hints.json: u1, u2, u3 and 2 more.');
+    expect(detail).not.toContain('u4');
+  });
+
+  it('is bad with the parse problem when hints.json is invalid', async () => {
+    const { toyDir } = await makeToyRoot();
+    await writeHints(toyDir, [{ ...bug('wrong-status', 'workflow', ['x > y']) }]);
+    const report = await validateScenario(toyDir, makeToyIdRun());
+    expect(failedNames(report)).toEqual(['hints']);
+    expect(check(report, 'hints').detail).toMatch(/bugs\[0\] \("wrong-status"\).*workflow/);
+  });
+
+  it('is bad when hints.json is not valid JSON', async () => {
+    const { toyDir } = await makeToyRoot();
+    await fs.writeFile(path.join(toyDir, 'hints.json'), '{ not json');
+    const report = await validateScenario(toyDir, makeToyIdRun());
+    expect(failedNames(report)).toEqual(['hints']);
+    expect(check(report, 'hints').detail).toMatch(/hints\.json is not valid JSON/);
+  });
+
+  it('cannot check hint tests when the reference run did not complete', async () => {
+    const { toyDir } = await makeToyRoot();
+    await writeHints(toyDir, [bug('wrong-status', 'rest-contracts', [TOY_TEST_IDS[1] as string])]);
+    const run = makeToyIdRun();
+    const report = await validateScenario(toyDir, async (o) => {
+      const r = await run(o);
+      if (path.basename(o.cwd) !== 'reference') return r;
+      return { ...r, completed: false, error: 'jest missing' } satisfies TestRunResult;
+    });
+    expect(check(report, 'hints').detail).toBe('Cannot check hint tests: the reference run did not complete.');
+    expect(check(report, 'hints').ok).toBe(false);
+  });
+
+  it('cannot check hint tests when the reference run could not be started', async () => {
+    const { toyDir } = await makeToyRoot();
+    await writeHints(toyDir, [bug('wrong-status', 'rest-contracts', [TOY_TEST_IDS[1] as string])]);
+    const run = makeToyIdRun();
+    const report = await validateScenario(toyDir, async (o) => {
+      if (path.basename(o.cwd) === 'reference') throw new Error('boom');
+      return run(o);
+    });
+    expect(check(report, 'hints').detail).toBe('Cannot check hint tests: the reference run did not complete.');
+  });
+
+  it('is skipped, not run, when check 1 fails', async () => {
+    const { toyDir } = await makeToyRoot();
+    // A learning manifest with no topics fails check 1 even though hints.json is fine.
+    const file = path.join(toyDir, 'scenario.json');
+    const json = JSON.parse(await fs.readFile(file, 'utf8'));
+    await fs.writeFile(file, JSON.stringify({ ...json, kind: 'learning' }));
+    await writeHints(toyDir, TWO_BUGS);
+    const { run, cwds } = makeFakeRun();
+    const report = await validateScenario(toyDir, run);
+    expect(check(report, 'manifest').detail).toBe('A learning scenario must list at least one topic.');
+    expect(check(report, 'hints')).toEqual({ name: 'hints', ok: false, detail: SKIPPED });
+    expect(cwds).toEqual([]);
   });
 });

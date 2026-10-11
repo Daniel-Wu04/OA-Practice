@@ -1,4 +1,5 @@
 import type { TestRunResult } from './testing';
+import type { ScenarioKind, TopicId } from './topics';
 
 /** Practice profiles. See PLAN.md D2 and research/interview-formats.md. */
 export type ProfileId = 'amazon-oa' | 'meta';
@@ -14,6 +15,8 @@ export const SCENARIO_LAYOUT = {
   reference: 'reference',
   /** The author's list of planted bugs, for the grader. Never shown in the UI. */
   notes: 'notes.md',
+  /** Authored hint ladders (D32). Optional for practice scenarios, required for learning ones. Never shown in the UI by L1. */
+  hints: 'hints.json',
 } as const;
 
 export interface StageSpec {
@@ -51,6 +54,10 @@ export interface ScenarioManifest {
   createdAt: string;
   /** Who wrote it, e.g. `opus-subagent` or `lead`. */
   author: string;
+  /** Always present after parsing; the JSON may omit it (default `'practice'`). */
+  kind: ScenarioKind;
+  /** Always present after parsing; the JSON may omit it (default `[]`). A learning scenario lists at least one. */
+  topics: TopicId[];
 }
 
 /** One row of the scenario list. Never includes notes, hidden tests or the reference. */
@@ -61,6 +68,11 @@ export interface ScenarioListItem {
   summary: string;
   timeLimitMinutes: number;
   stageCount: number;
+  kind: ScenarioKind;
+  /**
+   * Set only when `kind === 'learning'`. On a practice card the topics would hint at the bugs.
+   */
+  topics?: TopicId[];
   /** False when `scenario.json` is missing or malformed; `problem` says why. */
   valid: boolean;
   problem?: string;

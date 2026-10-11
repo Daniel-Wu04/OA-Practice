@@ -15,6 +15,8 @@ export const MANIFEST: ScenarioManifest = {
   stages: [{ id: 'main', title: 'Main', description: '', aiAllowed: true }],
   createdAt: '2026-10-10',
   author: 'test',
+  kind: 'practice',
+  topics: [],
 };
 
 type Spec = [seconds: number, payload: EventPayload];

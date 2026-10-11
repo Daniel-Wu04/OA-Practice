@@ -42,6 +42,7 @@ async function toListItem(scenariosDir: string, folderName: string): Promise<Sce
       summary: '',
       timeLimitMinutes: 0,
       stageCount: 0,
+      kind: 'practice',
       valid: false,
       problem: parsed.problem,
     };
@@ -54,6 +55,9 @@ async function toListItem(scenariosDir: string, folderName: string): Promise<Sce
     summary: m.summary,
     timeLimitMinutes: m.timeLimitMinutes,
     stageCount: m.stages.length,
+    kind: m.kind,
+    // Topics are shown only on learning cards: on a practice card they would hint at the bugs.
+    ...(m.kind === 'learning' ? { topics: m.topics } : {}),
     valid: true,
   };
 }

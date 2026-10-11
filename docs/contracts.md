@@ -128,11 +128,27 @@ Request/response types for every route are in `shared/src/api.ts`. Every route t
 - **Saves:** the Workspace calls `saveFile` on the same schedule as edit flushes; `flush()` waits for saves to finish.
 - **Paste matching:** normalise both sides by trimming each line and dropping blank lines; equal → set `matchedResponseId` / `matchedBlockIndex` (latest response wins).
 - **Read-only:** attempts to type in a read-only file emit `readonly_violation`, at most once per file per 10 s.
-- **Secrets:** `events.jsonl` never contains flaw details; `flaws.json` and `notes.md` content never reach the client before the session ends. The client never receives hidden tests or reference files.
+- **Secrets:** `events.jsonl` never contains flaw details; `flaws.json` and `notes.md` content never reach the client before the session ends. `hints.json` content never reaches the client before the candidate opens a level (L1 sends none; enforced from L2). The client never receives hidden tests or reference files.
 
 ## Scenario folders
 
 Layout: `shared/src/scenario.ts` → `SCENARIO_LAYOUT`. Dependencies are installed once in `starter/` (`npm install`); every copy (workspace, reference run, final run) gets `node_modules` as a **symlink** to `<scenario>/starter/node_modules`.
+
+Manifest `kind` and `topics` (optional in the JSON; both always present after parsing):
+
+- `kind` — `"learning"` or `"practice"`; default `"practice"`. A learning scenario is small (2–3 planted bugs) and written to teach; it needs a `hints.json`.
+- `topics` — ids from the fixed list in `shared/src/topics.ts` (`TOPICS`, PLAN.md D34); default `[]`. Unknown ids and duplicates are rejected. A learning scenario lists at least one.
+- The scenario list (`ScenarioListItem`) always carries `kind`, but carries `topics` only for learning scenarios: on a practice card they would hint at the bugs.
+
+`hints.json` (scenario root, next to `scenario.json`; never inside `starter/`) holds the authored hint ladders (PLAN.md D32). Types: `HintsFile` / `HintBug` in `shared/src/topics.ts`; parser: `server/src/scenarios/hints.ts`. Optional for practice scenarios, required for learning ones.
+
+```json
+{ "schemaVersion": 1, "bugs": [ { "id": "wrong-status", "topic": "rest-contracts", "hints": ["nudge", "where", "fix"], "tests": ["tests/tasks.test.js > tasks API POST /tasks creates a task and returns 201"] } ] }
+```
+
+- `schemaVersion` is 1; `bugs` is a non-empty array.
+- Each bug: `id` kebab-case and unique in the file; `topic` a topic id other than `workflow` (a process topic taught by the playbook); `hints` exactly three non-empty strings (nudge → where → fix); `tests` a non-empty list of distinct test ids (`${file} > ${name}`, as in `TestCaseResult.id`) that pass only once this bug is fixed.
+- `hints.json` content never reaches the client in L1: no route returns it and `ScenarioListItem` / `ScenarioManifest` do not carry it.
 
 `validateScenario` checks, in order (stop running tests if 1–3 fail):
 
@@ -143,6 +159,7 @@ Layout: `shared/src/scenario.ts` → `SCENARIO_LAYOUT`. Dependencies are install
 5. `hidden-not-in-starter` — no `hidden-tests/` path already exists in `starter/`.
 6. `starter-fails` — visible tests on a copy of `starter/`: completed, no suite errors, failed ≥ 1.
 7. `reference-passes` — visible + hidden tests on a copy of `reference/` with `hidden-tests/` overlaid: completed, no suite errors, failed = 0, total > the visible total.
+8. `hints` — no `hints.json`: ok for a practice scenario, a failure for a learning one. A present file must parse (rules above); a learning scenario needs 2–3 bugs; every listed test id must be one of the reference run's test ids (so the reference run must have completed). Skipped when 1–3 fail.
 
 ## Runner
 

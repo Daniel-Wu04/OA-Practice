@@ -35,6 +35,7 @@ describe('listScenarios', () => {
       summary: 'Test fixture only: a tiny Express to-do API with failing tests.',
       timeLimitMinutes: 60,
       stageCount: 1,
+      kind: 'practice',
       valid: true,
     });
 
@@ -45,6 +46,35 @@ describe('listScenarios', () => {
     const noManifest = items.find((i) => i.id === 'no-manifest');
     expect(noManifest).toMatchObject({ valid: false });
     expect(noManifest?.problem).toMatch(/missing/);
+  });
+
+  it('reports kind on every card and topics only for learning scenarios', async () => {
+    const { scenariosDir, toyDir } = await makeToyRoot();
+    const manifest = JSON.parse(await fs.readFile(path.join(toyDir, 'scenario.json'), 'utf8'));
+    // A practice scenario that lists topics: the card must still not show them.
+    const practice = path.join(scenariosDir, 'practice-topics');
+    await fs.cp(toyDir, practice, { recursive: true });
+    await fs.writeFile(
+      path.join(practice, 'scenario.json'),
+      JSON.stringify({ ...manifest, id: 'practice-topics', kind: 'practice', topics: ['boundaries'] }),
+    );
+    const learning = path.join(scenariosDir, 'learn-it');
+    await fs.cp(toyDir, learning, { recursive: true });
+    await fs.writeFile(
+      path.join(learning, 'scenario.json'),
+      JSON.stringify({ ...manifest, id: 'learn-it', kind: 'learning', topics: ['rest-contracts', 'validation-guards'] }),
+    );
+    await fs.mkdir(path.join(scenariosDir, 'broken'));
+
+    const items = await listScenarios(scenariosDir);
+    const byId = (id: string) => items.find((i) => i.id === id);
+    expect(byId('toy')).toMatchObject({ kind: 'practice', valid: true });
+    expect(byId('toy')).not.toHaveProperty('topics');
+    expect(byId('practice-topics')).toMatchObject({ kind: 'practice', valid: true });
+    expect(byId('practice-topics')).not.toHaveProperty('topics');
+    expect(byId('learn-it')).toMatchObject({ kind: 'learning', topics: ['rest-contracts', 'validation-guards'], valid: true });
+    expect(byId('broken')).toMatchObject({ kind: 'practice', valid: false });
+    expect(byId('broken')).not.toHaveProperty('topics');
   });
 
   it('marks a folder whose manifest id differs from the folder name as invalid', async () => {
