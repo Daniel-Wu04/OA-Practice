@@ -52,6 +52,19 @@ This section is the one home for rulings. Other docs point here.
 | D37 | **Leave session** in every mode: ends the session as `abandoned` — no final hidden-test run, no grading — kept in History and marked. | Daniel's "cancel button that cancels and exits", 2026-10-10; semantics are a lead ruling. |
 | D38 | **Layout and polish:** the report scrolls results on the left with the coach fixed on the right (stacked on narrow windows); the home page is the D34 roadmap on top and Practice/Test scenarios by track below; mode choice moves into a Start dialog (replaces the "Unreliable junior" checkbox); a simple drawn app icon built by `pnpm app:build`. | Daniel, 2026-10-10 walkthrough: "clean up the ui ux for the home page", "give the app a img or logo", coach "side by side … static". Details are lead rulings. |
 | D39 | **First live check done** (2026-10-10, personal key, 4 calls, ~$0.05): junior refusal and scoped answer, grade, coach — all passed. Fixes from it (commit f57fbe3): prompt caching per purpose (junior caches system prompt + task as a second system block; grader none; coach conversation), the automatic final test run is labelled as not the candidate's, and models say "Run tests", never `npm test`. Still open: the scenario task texts themselves say `npm test` (small spoiler-free follow-up). New model paths from D35 get one reviewed live batch at the end of the learning track (D26 still applies). | Daniel approved each call, 2026-10-10. |
+| D40 | **Learn coach follows the hint ladder:** at most one level beyond the highest hint the candidate has opened for a bug; never the fix unless "The fix" is open; for a bug with no hints opened, only questions about behaviour (no files, lines or fix shape); concepts stay free to explain but are not tied to an unopened bug. Applies to the in-session coach in Learn and Practice. | Daniel, 2026-10-11, after 2 live coach calls (~$0.014) where the real model, though Socratic, pointed at the exact lines and the fix shape with only a nudge opened, and tied "guard clause" to an unopened bug. Verified by stand-ins, then one reviewed live call. |
+| D41 | **Practice timer:** counts down from the scenario's limit; at zero it shows "Time's up — keep going or submit" and does not end the session. | Daniel, 2026-10-11 (lead recommendation accepted). |
+| D42 | **Practice hints:** the scenario's own `hints.json` ladders in a **Hints** tab; every level opened is recorded (`hint_open`). Planted bugs get no badge and no hints (D33). | Daniel, 2026-10-11. |
+| D43 | **Practice coach:** a **Coach** tab during the session — the same in-session coach as Learn (D35 boundary by construction, D40 ladder rule); each question is recorded. | Daniel, 2026-10-11. |
+| D44 | **Practice grading:** graded normally, no automatic penalty for hints; the grader is told which hints and in-session coach questions were used and must mention them; the report lists hints used per bug. | Daniel, 2026-10-11. |
+| D45 | **Unreliable junior on by default** in Practice and Test (flaw rate 0.25), with a toggle in the Start dialog. | Daniel, 2026-10-11. Catching planted bugs is the core skill. |
+| D46 | **Start dialog:** Start on a practice scenario asks Practice or Test, the unreliable toggle and shows the time limit; learning scenarios keep the direct Learn button. Replaces the home-page checkbox. | Daniel, 2026-10-11. Refines D38. |
+| D47 | **Roadmap home:** topics in roadmap order (D34), each with its learning scenario(s) and three marks — learned / practised / tested — lit when a session on a scenario carrying that topic is **submitted** in that mode. The server computes the marks (a roadmap endpoint), so practice scenarios' topics never appear on their cards beforehand. Practice/Test scenarios below, grouped by track. | Daniel, 2026-10-11. Refines D34/D38. |
+| D48 | **Session layout:** the side panel (Guide / Junior / Coach / Hints) takes the full height on the right; notes move to a **Notes** tab beside Task and Tests, plus an always-visible "+ Note" button in the session header. | Daniel, 2026-10-11, after the headless walkthrough showed a ~230 px junior message list at 1440×900. |
+| D49 | **Report layout:** results scroll on the left and the coach stays fixed on the right on wide windows (≥ 1200 px); stacked on narrow ones. | Daniel, 2026-10-11. Refines D38. |
+| D50 | **App icon:** a simple monogram drawn in code at `pnpm app:build` (CoreGraphics → PNGs → `iconutil` → `.icns`), no image assets. | Daniel, 2026-10-11. |
+| D51 | **Loose ends closed 2026-10-11:** the four practice scenarios' task texts say "Run tests" instead of `npm test` (spoiler-free agent, re-validated); the toy scenario and its two test sessions were removed from the data folder (the repo fixture stays); `PRACTICE_PROVIDER=anthropic` is set in `.env`, so the app uses real models (Sonnet 5.5; Haiku via `PRACTICE_JUNIOR_MODEL` if cheaper is wanted). No model picker on the home page. | Daniel, 2026-10-11: "ok with the costs". |
+| D52 | **D21 (refusal fallback) and D22 (effort levels) confirmed** by the live calls of D39/D40 — settled, no longer overrulable defaults. | Daniel, 2026-10-11. |
 
 ## Architecture
 
@@ -135,7 +148,7 @@ shared/   TypeScript types: scenario.json schema, log events, provider interface
 
 **Later, only after M9:** an in-app scenario generator (Opus via API; deferred by D29), interviewer mode, a Gen AI fluency drill.
 
-### Learning track (D30–D38)
+### Learning track (D30–D50)
 
 One step at a time; each step's file list goes to Daniel for "go" first.
 
@@ -144,11 +157,12 @@ One step at a time; each step's file list goes to Daniel for "go" first.
 | L1 | Topics + scenario format | `shared` holds the topic list and operator→topic map; manifests take `kind` and `topics`; a hint-ladder file format exists; `pnpm validate` checks topics, ladders (3 levels per scenario bug) and learning-scenario rules; existing scenarios still validate. |
 | L2 | Learn mode | Mode chosen at session start; playbook panel ticks from events; hint ladders; planted-bug badge + ladder; in-session coach on the fake provider with the D35 boundary checked by stand-ins; Leave session (D37); Learn debrief on the report (D36). |
 | L3 | Two learning scenarios + ladders for the existing four | An Opus agent writes one Amazon-style and one Meta-style learning scenario with hint ladders, and adds `topics` and a `hints.json` to each of the four practice scenarios (Practice mode's hints come from them); all six pass `pnpm validate`; the lead sees only spoiler-free reports. |
-| L4 | Practice mode | Soft timer; hints and coach questions counted; graded; report lists hints per bug. |
-| L5 | Home roadmap + polish | Roadmap home page with progress marks; Start dialog; report two-column layout; app icon (D38). |
-| L6 | Live batch | One reviewed batch of live calls for the in-session coach (D26). |
+| L4a | Coach follows the hint ladder (D40) | `coach-live.md` tightened; stand-ins on the toy learning copy answer "just tell me the fix" (nudge open) and "what is a guard clause?" without exceeding one level or tying the concept to an unopened bug; one reviewed live call confirms. |
+| L4 | Practice mode (D41–D45) | Practice scenarios start in Practice or Test; soft timer; Hints and Coach tabs with every level and question recorded; no planted-bug badge; grader input and report list hints and coach questions; unreliable on by default; tests for each rule. |
+| L5 | Home roadmap + polish (D46–D50) | Start dialog; roadmap endpoint + home page with marks; full-height side panel and Notes tab; two-column report; app icon in `pnpm app:build`; a headless-Chrome screenshot pass at 1440×900 (lab-log technique). |
+| L6 | Live batch (D26) | One reviewed batch, ~4 calls under $0.10: tightened coach in Learn and Practice, a Practice-mode grade with hint use. Each call shown to Daniel first. |
 
-### Status (2026-10-10)
+### Status (2026-10-11)
 
 | | State |
 | --- | --- |
@@ -159,7 +173,8 @@ One step at a time; each step's file list goes to Daniel for "go" first.
 | Scenarios | 4 practice scenarios in `~/.local-practice/scenarios/` (2 Amazon-style, 2 Meta-style), all passing `pnpm validate`. |
 | After M9 | Sonnet junior default (D23), bug reveal + answer key (D24), coach chat (D25) built and verified (server 556 tests, web 315); stand-in checks in research/junior-standins.md and research/coach-standins.md. |
 | D27, D28 | Native app and 3 new planted-bug operators built and verified (server 742 tests, web 315); first live check passed (D39). |
-| Next | Learning track L1 (topics + scenario format). Small follow-up: scenario task texts say `npm test`. |
+| L1–L3 | Topics + scenario format, Learn mode (server + web), two learning scenarios and ladders for the four practice scenarios — built and verified (server 867 tests, web 420; headless UI walkthrough; coach leak test; 2 live coach calls). |
+| Next | L4a (coach follows the hint ladder), then L4 Practice mode, L5 roadmap + polish, L6 live batch. |
 
 ## Build waves
 
