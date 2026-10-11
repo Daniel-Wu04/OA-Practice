@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ANTHROPIC_API_KEY_WARNING, loadConfig, logStartup, readApiKey } from '../src/config';
 import { createProvider } from '../src/providers';
@@ -11,27 +12,34 @@ afterEach(() => {
 });
 
 describe('loadConfig: provider and models', () => {
-  it('defaults to the fake provider, Haiku for the junior and Sonnet for the grader', () => {
+  it('defaults to the fake provider and Sonnet for the junior, the grader and the coach', () => {
     const config = loadConfig({});
     expect(config.provider).toBe('fake');
-    expect(config.juniorModel).toBe('claude-haiku-5-5');
+    expect(config.juniorModel).toBe('claude-sonnet-5-5');
     expect(config.graderModel).toBe('claude-sonnet-5-5');
+    expect(config.coachModel).toBe('claude-sonnet-5-5');
   });
 
   it('reads PRACTICE_PROVIDER and the model overrides', () => {
     const config = loadConfig({
       PRACTICE_PROVIDER: 'anthropic',
-      PRACTICE_JUNIOR_MODEL: 'claude-sonnet-5-5',
+      PRACTICE_JUNIOR_MODEL: 'claude-haiku-5-5',
       PRACTICE_GRADER_MODEL: ' claude-opus-5-5 ',
+      PRACTICE_COACH_MODEL: ' claude-opus-5-5 ',
     });
-    expect(config).toMatchObject({ provider: 'anthropic', juniorModel: 'claude-sonnet-5-5', graderModel: 'claude-opus-5-5' });
+    expect(config).toMatchObject({
+      provider: 'anthropic',
+      juniorModel: 'claude-haiku-5-5',
+      graderModel: 'claude-opus-5-5',
+      coachModel: 'claude-opus-5-5',
+    });
   });
 
   it.each(['openai', 'Anthropic', 'api', ''])('rejects PRACTICE_PROVIDER=%j', (value) => {
     expect(() => loadConfig({ PRACTICE_PROVIDER: value })).toThrow('Invalid PRACTICE_PROVIDER');
   });
 
-  it.each(['PRACTICE_JUNIOR_MODEL', 'PRACTICE_GRADER_MODEL'])('rejects an empty or over-long %s', (name) => {
+  it.each(['PRACTICE_JUNIOR_MODEL', 'PRACTICE_GRADER_MODEL', 'PRACTICE_COACH_MODEL'])('rejects an empty or over-long %s', (name) => {
     expect(() => loadConfig({ [name]: '' })).toThrow(`Invalid ${name}`);
     expect(() => loadConfig({ [name]: '   ' })).toThrow(`Invalid ${name}`);
     expect(() => loadConfig({ [name]: 'm'.repeat(101) })).toThrow(`Invalid ${name}`);
@@ -95,7 +103,7 @@ describe('logStartup', () => {
     const { log, warn, output } = capture();
     const env = { PRACTICE_PROVIDER: 'anthropic', PRACTICE_ANTHROPIC_API_KEY: KEY };
     logStartup(loadConfig(env), env);
-    expect(log.mock.calls).toEqual([['Provider: anthropic (junior: claude-haiku-5-5, grader: claude-sonnet-5-5)']]);
+    expect(log.mock.calls).toEqual([['Provider: anthropic (junior: claude-sonnet-5-5, grader: claude-sonnet-5-5)']]);
     expect(warn).not.toHaveBeenCalled();
     expect(output()).not.toContain(KEY);
   });
@@ -116,5 +124,24 @@ describe('logStartup', () => {
     const { warn } = capture();
     logStartup(loadConfig({}), { ANTHROPIC_API_KEY: SHELL_KEY });
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('documented model defaults', () => {
+  const repoFile = (name: string) => readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8');
+
+  it('.env.example shows the Sonnet defaults for the junior, the grader and the coach', () => {
+    const lines = repoFile('.env.example').split('\n');
+    expect(lines).toContain('# PRACTICE_JUNIOR_MODEL=claude-sonnet-5-5');
+    expect(lines).toContain('# PRACTICE_GRADER_MODEL=claude-sonnet-5-5');
+    expect(lines).toContain('# PRACTICE_COACH_MODEL=claude-sonnet-5-5');
+    expect(lines.join('\n')).not.toContain('PRACTICE_JUNIOR_MODEL=claude-haiku-5-5');
+  });
+
+  it("README's .env block sets Sonnet for the junior and names the coach model", () => {
+    const readme = repoFile('README.md');
+    const block = readme.slice(readme.indexOf('PRACTICE_PROVIDER=anthropic\n'), readme.indexOf('```', readme.indexOf('PRACTICE_PROVIDER=anthropic\n')));
+    expect(block).toMatch(/^PRACTICE_JUNIOR_MODEL=claude-sonnet-5-5\b/m);
+    expect(block).toMatch(/^PRACTICE_COACH_MODEL=claude-sonnet-5-5$/m);
   });
 });

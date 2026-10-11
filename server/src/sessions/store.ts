@@ -5,6 +5,7 @@ import {
   type ClientEvent,
   type EventPayload,
   type InjectedFlaw,
+  type JuniorMessageView,
   type ProfileId,
   type ServerEventPayload,
   type SessionEvent,
@@ -39,6 +40,9 @@ export interface SessionStore {
   readFlaws(sessionId: string): Promise<InjectedFlaw[]>;
   writeExplainAnswers(sessionId: string, answers: Record<string, string>): Promise<void>;
   readExplainAnswers(sessionId: string): Promise<Record<string, string> | null>;
+  /** One line of coach.jsonl, appended in the session's queue. Never touches events.jsonl. */
+  appendCoachMessage(sessionId: string, message: JuniorMessageView): Promise<void>;
+  readCoachMessages(sessionId: string): Promise<JuniorMessageView[]>; // [] before the first message
 }
 
 const MAX_ID_ATTEMPTS = 50;
@@ -287,6 +291,23 @@ export function createSessionStore(sessionsDir: string): SessionStore {
     async readExplainAnswers(sessionId) {
       const raw = await readTextOrNull(filePath(sessionId, 'explain'));
       return raw === null ? null : (JSON.parse(raw) as Record<string, string>);
+    },
+
+    async appendCoachMessage(sessionId, message) {
+      sessionDir(sessionId);
+      return enqueue(sessionId, async () => {
+        await requireSessionDir(sessionId);
+        await appendFile(filePath(sessionId, 'coach'), `${JSON.stringify(message)}\n`);
+      });
+    },
+
+    async readCoachMessages(sessionId) {
+      const raw = await readTextOrNull(filePath(sessionId, 'coach'));
+      if (raw === null) return [];
+      return raw
+        .split('\n')
+        .filter((line) => line.trim() !== '')
+        .map((line) => JSON.parse(line) as JuniorMessageView);
     },
   };
 }

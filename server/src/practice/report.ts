@@ -2,7 +2,8 @@ import type { ClientEvent, ExplainBlock, ReportResponse, SessionSummary } from '
 import { badRequest, conflict, isRecord } from './errors';
 import { explainBlocksFor } from './explain';
 import { buildMetricsInput } from './metricsInput';
-import { loadScenarioById } from './scenario';
+import { answerKeyFor, revealedFlawsFor } from './reveal';
+import { loadScenarioById, readNotes } from './scenario';
 import type { PracticeServices } from './services';
 
 const MAX_ANSWER_CHARS = 4_000;
@@ -18,7 +19,10 @@ async function buildReport(
   summary: SessionSummary,
 ): Promise<{ report: ReportResponse; blocks: Map<string, ExplainBlock> }> {
   const scenario = await loadScenarioById(services.scenariosDir, summary.scenarioId);
-  const input = await buildMetricsInput(services, summary.sessionId, scenario);
+  const [input, notes] = await Promise.all([
+    buildMetricsInput(services, summary.sessionId, scenario),
+    readNotes(scenario),
+  ]);
   const explainBlocks = explainBlocksFor(summary.profile, input);
   const report: ReportResponse = {
     summary,
@@ -26,6 +30,9 @@ async function buildReport(
     explainAnswers: await services.store.readExplainAnswers(summary.sessionId),
     events: input.events,
     gradingAvailable: services.provider.name !== 'fake',
+    // Secrets: only reachable through requireEnded.
+    revealedFlaws: revealedFlawsFor(summary, input),
+    answerKey: answerKeyFor(notes, input),
   };
   return { report, blocks: new Map(explainBlocks.map((block) => [block.blockId, block])) };
 }

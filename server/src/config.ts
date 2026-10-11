@@ -11,14 +11,16 @@ export interface Config {
   provider: ProviderKind;
   juniorModel: string;
   graderModel: string;
+  coachModel: string;
 }
 
 const DEFAULT_HOST = '127.0.0.1';
 const DEFAULT_PORT = 5180;
 const DEFAULT_DATA_DIR = '~/.local-practice';
 const DEFAULT_PROVIDER: ProviderKind = 'fake';
-const DEFAULT_JUNIOR_MODEL = 'claude-haiku-5-5';
+const DEFAULT_JUNIOR_MODEL = 'claude-sonnet-5-5';
 const DEFAULT_GRADER_MODEL = 'claude-sonnet-5-5';
+const DEFAULT_COACH_MODEL = 'claude-sonnet-5-5';
 const MAX_MODEL_CHARS = 100;
 
 export function isLoopback(host: string): boolean {
@@ -66,6 +68,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     provider: parseProvider(env.PRACTICE_PROVIDER),
     juniorModel: parseModel('PRACTICE_JUNIOR_MODEL', env.PRACTICE_JUNIOR_MODEL, DEFAULT_JUNIOR_MODEL),
     graderModel: parseModel('PRACTICE_GRADER_MODEL', env.PRACTICE_GRADER_MODEL, DEFAULT_GRADER_MODEL),
+    coachModel: parseModel('PRACTICE_COACH_MODEL', env.PRACTICE_COACH_MODEL, DEFAULT_COACH_MODEL),
   };
 }
 

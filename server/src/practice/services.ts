@@ -16,6 +16,8 @@ export interface PracticeServices {
   juniorModel: string;
   /** Model for grading calls (config.graderModel). */
   graderModel: string;
+  /** Model for post-session coach calls (config.coachModel). */
+  coachModel: string;
   runTests: (opts: RunTestsOptions) => Promise<TestRunResult>;
   rng: () => number;
   now: () => Date;
@@ -31,6 +33,7 @@ export function createServices(config: Config, overrides: Partial<PracticeServic
     provider: overrides.provider ?? createProvider(config),
     juniorModel: overrides.juniorModel ?? config.juniorModel,
     graderModel: overrides.graderModel ?? config.graderModel,
+    coachModel: overrides.coachModel ?? config.coachModel,
     runTests: overrides.runTests ?? runTests,
     rng: overrides.rng ?? Math.random,
     now: overrides.now ?? (() => new Date()),

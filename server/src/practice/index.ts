@@ -8,6 +8,7 @@ export { endSession } from './end';
 export { appendClientEvents } from './events';
 export { listJuniorMessages, sendJuniorMessage } from './junior';
 export { getReport, submitExplain } from './report';
+export { listCoachMessages, sendCoachMessage } from './coach';
 export { gradeEndedSession } from './grade';
 export { buildMetricsInput } from './metricsInput';
 export { resolveFile } from './paths';

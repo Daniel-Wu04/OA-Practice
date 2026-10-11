@@ -54,7 +54,8 @@ function fence(code: string): string {
   return `${ticks}\n${code}\n${ticks}`;
 }
 
-function explainLines(input: GraderInput): string {
+/** The explain-check answers: code blocks with their answer, probes as Question/Answer; `not submitted` when empty. */
+export function explainLines(input: Pick<GraderInput, 'explain'>): string {
   if (input.explain.length === 0) return 'not submitted';
   return input.explain
     .map(({ block, answer }) =>

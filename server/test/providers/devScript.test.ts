@@ -71,6 +71,37 @@ describe('devScript', () => {
   });
 });
 
+describe('devScript for the coach', () => {
+  const coachReq = (question: string): CompletionRequest => ({
+    purpose: 'coach',
+    model: 'm',
+    system: '<task>\nT\n</task>\n\n<answer_key>\nsecret notes\n</answer_key>',
+    messages: [
+      { role: 'user', content: 'earlier question' },
+      { role: 'assistant', content: 'earlier answer' },
+      { role: 'user', content: question },
+    ],
+    maxTokens: 100,
+  });
+
+  it('says it is the offline coach and echoes the question, with no code block', () => {
+    const reply = devScript(coachReq('Why did my filter fail?'));
+    expect(reply).toMatch(/offline coach/i);
+    expect(reply).toContain('Why did my filter fail?');
+    expect(reply).not.toContain('```');
+    expect(reply).not.toContain(FLAW_LINE);
+    expect(reply).not.toContain('secret notes');
+    expect(reply).not.toContain('earlier question');
+  });
+
+  it('echoes only the first 80 characters, with backticks neutralised', () => {
+    const reply = devScript(coachReq(`\`\`\`${'a'.repeat(77)}${'b'.repeat(40)}`));
+    expect(reply).toContain(`'''${'a'.repeat(77)}`);
+    expect(reply).not.toContain('b');
+    expect(reply).not.toContain('`');
+  });
+});
+
 describe('createProvider', () => {
   it('returns a fake provider that answers with the dev script', async () => {
     const provider = createProvider(loadConfig({}));

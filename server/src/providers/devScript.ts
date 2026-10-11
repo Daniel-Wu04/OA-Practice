@@ -8,12 +8,22 @@ function plain(text: string): string {
   return text.replace(/`/g, "'");
 }
 
+/** The offline coach's reply: says what it is and echoes the question. No code block. */
+function coachReply(question: string): string {
+  const echoed = plain(question.slice(0, 80).replace(/\s+/g, ' ').trim());
+  return [
+    'This is the **offline coach**. No model is running, so this reply is canned.',
+    `You asked: "${echoed}"`,
+  ].join('\n\n');
+}
+
 /**
- * Default dev reply for FakeProvider: no model, no network. It always ends with one js block
- * so Apply and flaw injection can be exercised in the UI.
+ * Default dev reply for FakeProvider: no model, no network. A junior reply always ends with one js block
+ * so Apply and flaw injection can be exercised in the UI; a coach reply has no code.
  */
 export function devScript(req: CompletionRequest): string {
   const content = req.messages.findLast((m) => m.role === 'user')?.content ?? '';
+  if (req.purpose === 'coach') return coachReply(content);
   const paths = [...content.matchAll(FILE_BLOCK)].map((m) => m[1] ?? '');
   const question = content.replace(TASK_BLOCK, '').replace(FILE_BLOCK, '').trim();
   const echoed = plain(question.slice(0, 80).replace(/\s+/g, ' ').trim());

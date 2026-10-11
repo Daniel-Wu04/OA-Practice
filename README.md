@@ -40,8 +40,9 @@ To use the API, create `.env` in the repo root (it is git-ignored):
 ```sh
 PRACTICE_PROVIDER=anthropic
 PRACTICE_ANTHROPIC_API_KEY=<your key>
-PRACTICE_JUNIOR_MODEL=claude-haiku-5-5     # or claude-sonnet-5-5
+PRACTICE_JUNIOR_MODEL=claude-sonnet-5-5    # or claude-haiku-5-5
 PRACTICE_GRADER_MODEL=claude-sonnet-5-5
+PRACTICE_COACH_MODEL=claude-sonnet-5-5
 ```
 
 - **Use a key from your personal Console organization** — the one linked to your Claude plan, so Max's monthly API credits pay for it. Never a work key.

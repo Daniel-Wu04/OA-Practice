@@ -11,6 +11,7 @@ import type {
   SessionView,
   TestRunResult,
 } from '@lp/shared';
+import { explainFlaw } from '../../src/practice/flawExplain';
 import {
   assertToyInstalled,
   createSession,
@@ -178,12 +179,25 @@ describe('a whole session over HTTP', () => {
       // ---- report, explain, report again
       const report = await request(app).get(`/api/grader/${id}/report`);
       expect(report.status).toBe(200);
+      if (!flaw) throw new Error('expected a flaw');
       expect(report.body as ReportResponse).toEqual({
         summary: end.summary,
         explainBlocks: end.explainBlocks,
         explainAnswers: null,
         events: afterEnd,
         gradingAvailable: false,
+        revealedFlaws: [
+          {
+            flawId: 'f-1',
+            operator: flaw.operator,
+            originalLine: flaw.originalLine,
+            mutatedLine: flaw.mutatedLine,
+            outcome: 'shipped',
+            appliedAtSeq: applySeq,
+            explanation: explainFlaw(flaw, 'shipped'),
+          },
+        ],
+        answerKey: { notes: await toyFile('notes.md'), referenceDiff: expect.stringContaining('title is required') },
       });
 
       const answer = 'It creates the task and answers with its status code.';

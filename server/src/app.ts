@@ -1,5 +1,6 @@
 import type http from 'node:http';
 import express, { type ErrorRequestHandler, type Express } from 'express';
+import { coachRouter } from './coach/router';
 import { isLoopback, type Config } from './config';
 import type { AppContext } from './context';
 import { graderRouter } from './grader/router';
@@ -19,6 +20,7 @@ export function createApp(ctx: AppContext): Express {
   app.use('/api/sessions', sessionsRouter(ctx));
   app.use('/api/junior', juniorRouter(ctx));
   app.use('/api/grader', graderRouter(ctx));
+  app.use('/api/coach', coachRouter(ctx));
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' });

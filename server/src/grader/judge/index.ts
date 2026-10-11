@@ -1,7 +1,7 @@
 export { renderEventLog } from './eventLog';
 export { makeUnifiedDiff } from './diff';
 export { loadGraderSystemPrompt, loadRubric } from './prompts';
-export { buildGraderRequest } from './request';
+export { buildGraderRequest, explainLines } from './request';
 export type { GraderInput } from './request';
 export { parseGraderReport, GraderOutputError } from './parse';
 export type { ParsedGrade } from './parse';
