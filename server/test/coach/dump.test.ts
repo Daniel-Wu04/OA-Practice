@@ -14,8 +14,9 @@ describe('dump-coach-request main()', () => {
     expect(request.system).toContain('<answer_key>\n# Toy scenario — planted bugs');
     expect(request.system).toContain('<log>\n#1 00:00 session_start ');
     expect(request.system).toContain('#16 15:13 apply a4 block 0 → src/app.js:1');
-    expect(request.system).toContain('flip-comparison (shipped): The AI swapped a comparison (`===` became `!==`).');
-    expect(request.system).toContain('off-by-one (caught): ');
+    expect(request.system).toContain('f-2 flip-comparison (shipped, applied at #16): The AI swapped a comparison (`===` became `!==`).');
+    expect(request.system).toContain('f-1 off-by-one (caught, applied at #11): ');
+    expect(request.system).toContain('  AI wrote:  const filter');
     expect(request.system).toContain('<explain_check>\nnot submitted\n</explain_check>');
     expect(request.system).toContain('<grader_report>\nSummary: ');
     expect(request.system).not.toContain('<stages>');

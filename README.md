@@ -27,6 +27,7 @@ Your data (scenarios, session logs, workspaces) lives in `~/.local-practice/`, o
 3. **Use the junior AI** on the right: attach the files it should see, ask bounded questions. It explains, narrows down and writes small, specific snippets, but won't hand you the fix. **Apply** inserts its code at your cursor.
 4. **Unreliable junior** (a checkbox on the home page) secretly plants a subtle bug in some of its code answers. Catching them is part of the score.
 5. **Submit** (or let the timer run out). Hidden tests run, you explain one or two blocks of AI code you kept, and the report opens.
+6. **Review.** The report shows every bug the junior planted (the line it should have been, the line it wrote, and a plain explanation), the scenario's answer key behind a spoiler toggle, and a **coach** you can ask anything about the session.
 
 ## The AI provider
 
@@ -49,9 +50,9 @@ PRACTICE_COACH_MODEL=claude-sonnet-5-5
 - **Set a spend limit** in the Console, so the worst case is "the app stops answering".
 - **Never name it `ANTHROPIC_API_KEY`.** Claude Code always uses that variable when it is set, which would silently move your own Claude Code usage onto API billing. The server warns at start-up if it sees it.
 - **Leave `ANTHROPIC_CUSTOM_HEADERS` unset** in the shell you start the app from: the SDK adds those headers to every request. (`ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_BASE_URL` are ignored by design.)
-- **Rough cost** (estimates at current list prices, 2026-10): a junior message is about $0.001 on Haiku 5.5 or $0.02 on Sonnet 5.5; grading a session is about $0.04 on Sonnet 5.5. An Amazon-style session costs cents. Meta-style sessions send the whole project with every message (up to ~50k tokens), so a long Meta session is about $0.30 on Haiku 5.5 but can reach several dollars on Sonnet 5.5.
+- **Rough cost** (estimates at current list prices, 2026-10, with the default Sonnet 5.5): a junior message is about $0.02, grading a session about $0.04, and a coach question a few cents (the session material is cached after the first question). A typical Amazon-style session is well under $1. Meta-style sessions send the whole project with every junior message (up to ~50k tokens), so a long one can reach a few dollars; `PRACTICE_JUNIOR_MODEL=claude-haiku-5-5` cuts that by about 20×.
 
-Guardrails in the code: one message in flight per session, at most 60 junior messages per session, one grading per session, capped output tokens, no automatic retry loops. Token usage is shown under each assistant message and on the report.
+Guardrails in the code: one message in flight per session, at most 60 junior messages and 40 coach questions per session, one grading per session, capped output tokens, no automatic retry loops. Token usage is shown under each assistant message and on the report.
 
 ## Terms
 

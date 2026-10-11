@@ -91,7 +91,7 @@ describe('buildCoachRequest', () => {
     expect(system).toContain('<log>\n\n</log>');
   });
 
-  it('writes one line per planted bug: operator, outcome and explanation', () => {
+  it('writes each planted bug: id, operator, outcome, applied seq, explanation, and both lines', () => {
     const { system } = buildCoachRequest(
       input({
         revealedFlaws: [
@@ -100,7 +100,12 @@ describe('buildCoachRequest', () => {
         ],
       }),
     );
-    expect(system).toContain('<planted_bugs>\ndrop-await (caught): Dropped await. Nice catch.\nswap-logical (avoided): Swapped. Not used.\n</planted_bugs>');
+    expect(system).toContain(
+      '<planted_bugs>\n' +
+        'f-1 drop-await (caught, applied at #4): Dropped await. Nice catch.\n  should be: a\n  AI wrote:  b\n' +
+        'f-2 swap-logical (avoided): Swapped. Not used.\n  should be: c\n  AI wrote:  d\n' +
+        '</planted_bugs>',
+    );
   });
 
   it('shows code blocks with their answer and probes as Question/Answer', () => {

@@ -89,7 +89,7 @@ export const ANTHROPIC_API_KEY_WARNING =
 export function logStartup(config: Config, env: NodeJS.ProcessEnv = process.env): void {
   console.log(
     config.provider === 'anthropic'
-      ? `Provider: anthropic (junior: ${config.juniorModel}, grader: ${config.graderModel})`
+      ? `Provider: anthropic (junior: ${config.juniorModel}, grader: ${config.graderModel}, coach: ${config.coachModel})`
       : 'Provider: fake',
   );
   if (env.ANTHROPIC_API_KEY) console.warn(ANTHROPIC_API_KEY_WARNING);

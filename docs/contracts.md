@@ -114,7 +114,8 @@ function loadJuniorSystemPrompt(profile: ProfileId): string;   // reads server/s
 | `POST /api/sessions/:id/end` | integration | 2 |
 | `GET` / `POST /api/junior/:sessionId/messages` | integration | 2 |
 | `GET /api/grader/:sessionId/report`, `POST …/explain` | integration | 2 |
-| `POST /api/grader/:sessionId/grade` | M7 (501 until then) | 3 |
+| `POST /api/grader/:sessionId/grade` | M8 (501 on the fake provider) | 3 |
+| `GET` / `POST /api/coach/:sessionId/messages` | coach (409 while active; stored in `coach.jsonl`) | post-M9 |
 
 Request/response types for every route are in `shared/src/api.ts`. Every route that takes a workspace path resolves it with `safeJoin`.
 

@@ -103,7 +103,7 @@ describe('logStartup', () => {
     const { log, warn, output } = capture();
     const env = { PRACTICE_PROVIDER: 'anthropic', PRACTICE_ANTHROPIC_API_KEY: KEY };
     logStartup(loadConfig(env), env);
-    expect(log.mock.calls).toEqual([['Provider: anthropic (junior: claude-sonnet-5-5, grader: claude-sonnet-5-5)']]);
+    expect(log.mock.calls).toEqual([['Provider: anthropic (junior: claude-sonnet-5-5, grader: claude-sonnet-5-5, coach: claude-sonnet-5-5)']]);
     expect(warn).not.toHaveBeenCalled();
     expect(output()).not.toContain(KEY);
   });

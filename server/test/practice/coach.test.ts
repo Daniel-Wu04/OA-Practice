@@ -143,7 +143,11 @@ describe('after the session has ended', () => {
     expect(call.system).toContain(`<final_diff>\n`);
     expect(call.system).toContain(`\n+${flaw.mutatedLine}\n`);
     expect(call.system).toContain('<outcome>\n{"kind":"tests","passed":5,"total":7}\n</outcome>');
-    expect(call.system).toContain(`<planted_bugs>\n${flaw.operator} (shipped): ${explainFlaw(flaw, 'shipped')}\n</planted_bugs>`);
+    expect(call.system).toMatch(
+      new RegExp(`<planted_bugs>\\n${flaw.id} ${flaw.operator} \\(shipped(, applied at #\\d+)?\\): `),
+    );
+    expect(call.system).toContain(explainFlaw(flaw, 'shipped'));
+    expect(call.system).toContain(`  AI wrote:  ${flaw.mutatedLine.trim()}\n`);
     expect(call.system).toMatch(/<log>\n#1 00:00 session_start /);
     expect(call.system).toContain(`Answer: ${answer}`);
     expect(call.system).toContain('<grader_report>\nnot graded\n</grader_report>');

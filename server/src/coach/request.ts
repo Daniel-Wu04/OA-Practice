@@ -48,7 +48,15 @@ function stageLines(stages: CoachRequestInput['stages']): string {
 
 function flawLines(flaws: RevealedFlaw[]): string {
   if (flaws.length === 0) return 'none';
-  return flaws.map((flaw) => `${flaw.operator} (${flaw.outcome}): ${flaw.explanation}`).join('\n');
+  return flaws
+    .map((flaw) =>
+      [
+        `${flaw.flawId} ${flaw.operator} (${flaw.outcome}${flaw.appliedAtSeq === undefined ? '' : `, applied at #${flaw.appliedAtSeq}`}): ${flaw.explanation}`,
+        `  should be: ${flaw.originalLine.trim()}`,
+        `  AI wrote:  ${flaw.mutatedLine.trim()}`,
+      ].join('\n'),
+    )
+    .join('\n');
 }
 
 function reportLines(report: GraderReport | undefined): string {
