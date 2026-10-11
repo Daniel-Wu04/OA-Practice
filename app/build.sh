@@ -31,6 +31,12 @@ fi
 plutil -replace LPRepoPath -string "$REPO" "$PLIST"
 plutil -lint "$PLIST"
 
+# 3b. The app icon, drawn in code (D50): PNGs → AppIcon.icns.
+ICON_TMP="$(mktemp -d)"
+trap 'rm -rf "$ICON_TMP"' EXIT
+xcrun swift "$APP_DIR/Icon/make-icon.swift" "$ICON_TMP/AppIcon.iconset"
+iconutil -c icns "$ICON_TMP/AppIcon.iconset" -o "$BUNDLE/Contents/Resources/AppIcon.icns"
+
 # 4. The executable.
 xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 \
   -framework AppKit -framework WebKit \

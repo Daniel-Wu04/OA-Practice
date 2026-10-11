@@ -183,7 +183,8 @@ One step at a time; each step's file list goes to Daniel for "go" first.
 | L4 | Practice mode (D41–D45, D53–D56): Practice/Test buttons, soft timer, Hints and Coach tabs, `coach_question` events, `<help_used>` for the grader, "Help used" on the report; stand-ins (coach 3/3, grader) and a headless-Chrome pass ([research/coach-standins.md](research/coach-standins.md)); server 884 tests, web 475. |
 | L5a | Home (D46, D47, D57): `GET /api/roadmap` (marks from submitted sessions, never a practice scenario's id/title/topics), roadmap section with learned / practised / tested marks and Learn buttons, Practice & Test cards by track with one Start → Start dialog (Practice pre-selected, unreliable on). Session view drops practice topics (7d75cbd). Headless pass: marks light per mode. Server 895 tests, web 503. |
 | L5b | Layouts (D48, D49): full-height side panel in every mode, Notes as a third bottom tab with a "+ Note" header button, report results left and coach fixed right at ≥ 1200 px (stacked below); a failed start shows inside the Start dialog. Headless pass at 1440×900 and 1000×900 (measured rects). Web 532 tests. |
-| Next | L5c app icon (D50), L6 live batch. |
+| L5c | App icon (D50): `app/Icon/make-icon.swift` draws an "LP" monogram (accent gradient, rounded square) into 10 PNG sizes; `pnpm app:build` packs them with `iconutil` into `AppIcon.icns` (`CFBundleIconFile`). Built and installed; signature valid. |
+| Next | L6 live batch (D26): ~4 reviewed calls under $0.10 — coach in Learn and Practice, a Practice-mode grade with hint use. |
 
 ## Build waves
 
