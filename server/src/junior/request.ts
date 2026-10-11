@@ -17,7 +17,11 @@ export interface JuniorRequestInput {
 // Adaptive thinking draws from the same budget as the visible answer.
 const DEFAULT_MAX_TOKENS = 4096;
 
-/** The one place the junior model's payload is built: the task, the stage (multi-stage scenarios), the attached files, then the question. */
+/**
+ * The one place the junior model's payload is built. The task and the stage (multi-stage scenarios) go in
+ * `systemContext`, which stays identical between questions so the `system` cache can reuse it; the last
+ * message holds only the attached files, then the question.
+ */
 export function buildJuniorRequest(input: JuniorRequestInput): CompletionRequest {
   const seen = new Set<string>();
   const fileBlocks: string[] = [];
@@ -33,13 +37,16 @@ export function buildJuniorRequest(input: JuniorRequestInput): CompletionRequest
       ? [`<stage number="${stage.index + 1}" of="${stage.total}" title="${stage.title}">\n${stage.description}\n</stage>`]
       : [];
 
-  const content = [`<task>\n${input.taskText}\n</task>`, ...stageBlocks, ...fileBlocks, input.userText].join('\n\n');
+  const systemContext = [`<task>\n${input.taskText}\n</task>`, ...stageBlocks].join('\n\n');
+  const content = [...fileBlocks, input.userText].join('\n\n');
 
   return {
     purpose: 'junior',
     model: input.model,
     system: loadJuniorSystemPrompt(input.profile),
+    systemContext,
     messages: [...input.history, { role: 'user', content }],
+    cache: 'system',
     maxTokens: input.maxTokens ?? DEFAULT_MAX_TOKENS,
   };
 }

@@ -91,6 +91,7 @@ export function buildCoachRequest(input: CoachRequestInput): CompletionRequest {
     model: input.model,
     system: [loadCoachSystemPrompt(), ...sections].join('\n\n'),
     messages: [...input.history, { role: 'user', content: input.question }],
+    cache: 'conversation',
     maxTokens: MAX_TOKENS,
   };
 }

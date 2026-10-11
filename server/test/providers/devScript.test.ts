@@ -15,6 +15,7 @@ function reqWith(content: string): CompletionRequest {
       { role: 'assistant', content: 'earlier answer' },
       { role: 'user', content },
     ],
+    cache: 'system',
     maxTokens: 100,
   };
 }
@@ -81,6 +82,7 @@ describe('devScript for the coach', () => {
       { role: 'assistant', content: 'earlier answer' },
       { role: 'user', content: question },
     ],
+    cache: 'conversation',
     maxTokens: 100,
   });
 

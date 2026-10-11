@@ -8,6 +8,7 @@ function req(overrides: Partial<CompletionRequest> = {}): CompletionRequest {
     model: 'test-model',
     system: 'sys',
     messages: [{ role: 'user', content: 'hello' }],
+    cache: 'none',
     maxTokens: 100,
     ...overrides,
   };
@@ -74,6 +75,14 @@ describe('FakeProvider', () => {
 
     const odd = await new FakeProvider(['x']).complete(req({ system: 'abc', messages: [] }));
     expect(odd.usage).toEqual({ inputTokens: 1, outputTokens: 1 });
+  });
+
+  it('counts systemContext in the input tokens and records it in calls', async () => {
+    const p = new FakeProvider(['x']);
+    const request = req({ system: 'sss', systemContext: 'cccccc', messages: [{ role: 'user', content: 'q' }], cache: 'system' });
+    const result = await p.complete(request); // 3 + 6 + 1 = 10 chars -> 3 input tokens
+    expect(result.usage.inputTokens).toBe(3);
+    expect(p.calls[0]).toBe(request);
   });
 
   it('waits latencyMs and reports the elapsed time', async () => {

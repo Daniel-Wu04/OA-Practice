@@ -37,6 +37,41 @@ const DEFAULT_EFFORT: Record<CompletionPurpose, Effort> = { junior: 'low', grade
 const FALLBACK_MODELS: ReadonlySet<string> = new Set(['claude-sonnet-5-5', 'claude-opus-5-5']);
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
+const EPHEMERAL = { type: 'ephemeral' as const };
+
+interface SystemBlock {
+  type: 'text';
+  text: string;
+  cache_control?: typeof EPHEMERAL;
+}
+
+/**
+ * The `system` param and top-level `cache_control` for a request's `cache` mode (see CompletionRequest.cache).
+ * `conversation` caches up to the last message via the top-level field; `system` marks the last system block
+ * instead (the system prefix is what stays identical between calls); `none` marks nothing.
+ */
+function cachingFor(request: CompletionRequest): { system: string | SystemBlock[]; cache_control?: typeof EPHEMERAL } {
+  const { system, systemContext } = request;
+  switch (request.cache) {
+    case 'conversation':
+      return {
+        system: systemContext === undefined ? system : [{ type: 'text', text: system }, { type: 'text', text: systemContext }],
+        cache_control: EPHEMERAL,
+      };
+    case 'system':
+      return {
+        system:
+          systemContext === undefined
+            ? [{ type: 'text', text: system, cache_control: EPHEMERAL }]
+            : [{ type: 'text', text: system }, { type: 'text', text: systemContext, cache_control: EPHEMERAL }],
+      };
+    case 'none':
+      return {
+        system: systemContext === undefined ? system : [{ type: 'text', text: system }, { type: 'text', text: systemContext }],
+      };
+  }
+}
+
 function usageOf(usage: Message['usage'] | BetaMessage['usage']): TokenUsage {
   const result: TokenUsage = { inputTokens: usage.input_tokens, outputTokens: usage.output_tokens };
   if (usage.cache_read_input_tokens != null) result.cacheReadTokens = usage.cache_read_input_tokens;
@@ -59,7 +94,7 @@ function toResult(response: Message | BetaMessage, latencyMs: number): Completio
 
 /**
  * The Anthropic Messages API (PLAN.md D7). One call per completion: no streaming, no thinking or
- * temperature parameters (adaptive thinking is the default on these models), automatic prompt caching.
+ * temperature parameters (adaptive thinking is the default on these models), prompt caching per `request.cache`.
  */
 export class AnthropicApiProvider implements LLMProvider {
   readonly name = 'anthropic-api';
@@ -91,9 +126,8 @@ export class AnthropicApiProvider implements LLMProvider {
     const params = {
       model: request.model,
       max_tokens: request.maxTokens,
-      system: request.system,
+      ...cachingFor(request),
       messages: request.messages,
-      cache_control: { type: 'ephemeral' as const },
       output_config: { effort: this.effort[request.purpose] },
     };
     const startedAt = performance.now();

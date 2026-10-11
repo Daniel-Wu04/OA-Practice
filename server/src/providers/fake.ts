@@ -56,7 +56,9 @@ export class FakeProvider implements LLMProvider {
 
     const text = this.reply(request, callIndex);
     const inputChars =
-      request.system.length + request.messages.reduce((sum, m) => sum + m.content.length, 0);
+      request.system.length +
+      (request.systemContext?.length ?? 0) +
+      request.messages.reduce((sum, m) => sum + m.content.length, 0);
     return {
       text,
       model: request.model,

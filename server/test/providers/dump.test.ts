@@ -26,7 +26,8 @@ describe('dump-junior-request main()', () => {
     expect(req.purpose).toBe('junior');
     expect(req.model).toBe('stand-in');
     expect(req.messages).toHaveLength(1);
-    expect(content).toContain(await starter('README.md'));
+    expect(req.systemContext).toContain(await starter('README.md'));
+    expect(content).not.toContain('<task>');
     expect(content).toContain('<file path="src/app.js">');
     expect(content).toContain(await starter('src/app.js'));
     expect(content).toContain('What does findById compare?');

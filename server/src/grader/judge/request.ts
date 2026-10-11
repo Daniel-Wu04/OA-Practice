@@ -88,6 +88,7 @@ export function buildGraderRequest(input: GraderInput): CompletionRequest {
     model: input.model,
     system: loadGraderSystemPrompt(),
     messages: [{ role: 'user', content }],
+    cache: 'none', // one call per session: a cache write would only cost the premium
     maxTokens: MAX_TOKENS,
   };
 }

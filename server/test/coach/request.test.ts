@@ -59,7 +59,7 @@ describe('buildCoachRequest', () => {
         ],
       }),
     );
-    expect(req).toMatchObject({ purpose: 'coach', model: 'coach-x', maxTokens: 4096 });
+    expect(req).toMatchObject({ purpose: 'coach', model: 'coach-x', maxTokens: 4096, cache: 'conversation' });
     expect(req.messages).toEqual([
       { role: 'user', content: 'Earlier?' },
       { role: 'assistant', content: 'Earlier answer.' },

@@ -115,6 +115,7 @@ function req(overrides: Partial<CompletionRequest> = {}): CompletionRequest {
       { role: 'assistant', content: 'first answer' },
       { role: 'user', content: 'second question' },
     ],
+    cache: 'conversation',
     maxTokens: 4096,
     // Set on purpose: the provider must not forward it (non-default sampling values 400 on these models).
     temperature: 0.3,
@@ -196,6 +197,80 @@ describe('AnthropicApiProvider request', () => {
     await provider.complete(req());
     await provider.complete(req({ purpose: 'grader' }));
     expect(plain.mock.calls.map((call) => call[0].output_config)).toEqual([{ effort: 'high' }, { effort: 'medium' }]);
+  });
+});
+
+describe('AnthropicApiProvider caching (request.cache)', () => {
+  const EPHEMERAL = { type: 'ephemeral' };
+  const { system: _system, cache_control: _cacheControl, ...REST } = BASE_PARAMS;
+
+  /** What the SDK mock received for one call, through the plain path (Haiku) and the beta path (Sonnet). */
+  async function sent(overrides: Partial<CompletionRequest>) {
+    const plainClient = fakeClient();
+    await new AnthropicApiProvider({ apiKey: KEY, client: plainClient.client }).complete(req(overrides));
+    const betaClient = fakeClient();
+    await new AnthropicApiProvider({ apiKey: KEY, client: betaClient.client }).complete(req({ ...overrides, model: 'claude-sonnet-5-5' }));
+    return { plain: plainClient.plain.mock.calls[0]?.[0], beta: betaClient.beta.mock.calls[0]?.[0] };
+  }
+
+  describe("'conversation'", () => {
+    it('without systemContext: top-level cache_control and a plain string system, as before', async () => {
+      const { plain, beta } = await sent({ cache: 'conversation' });
+      expect(plain).toStrictEqual(BASE_PARAMS);
+      expect(beta).toStrictEqual({ ...BASE_PARAMS, model: 'claude-sonnet-5-5', betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' });
+    });
+
+    it('with systemContext: top-level cache_control, systemContext a second system block without cache_control', async () => {
+      const { plain, beta } = await sent({ cache: 'conversation', systemContext: 'STABLE CONTEXT' });
+      const system = [
+        { type: 'text', text: 'SYSTEM PROMPT' },
+        { type: 'text', text: 'STABLE CONTEXT' },
+      ];
+      expect(plain).toStrictEqual({ ...BASE_PARAMS, system });
+      expect(beta).toMatchObject({ system, cache_control: EPHEMERAL });
+    });
+  });
+
+  describe("'system'", () => {
+    it('puts cache_control on the systemContext block and none at the top level', async () => {
+      const { plain, beta } = await sent({ cache: 'system', systemContext: 'STABLE CONTEXT' });
+      const system = [
+        { type: 'text', text: 'SYSTEM PROMPT' },
+        { type: 'text', text: 'STABLE CONTEXT', cache_control: EPHEMERAL },
+      ];
+      expect(plain).toStrictEqual({ ...REST, system });
+      expect(plain).not.toHaveProperty('cache_control');
+      expect(beta).toStrictEqual({ ...REST, model: 'claude-sonnet-5-5', system, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' });
+      expect(beta).not.toHaveProperty('cache_control');
+    });
+
+    it('without systemContext: cache_control on the single system block', async () => {
+      const { plain, beta } = await sent({ cache: 'system' });
+      const system = [{ type: 'text', text: 'SYSTEM PROMPT', cache_control: EPHEMERAL }];
+      expect(plain).toStrictEqual({ ...REST, system });
+      expect(beta).toMatchObject({ system });
+      expect(beta).not.toHaveProperty('cache_control');
+    });
+  });
+
+  describe("'none'", () => {
+    it('without systemContext: a plain string system and no cache_control anywhere', async () => {
+      const { plain, beta } = await sent({ cache: 'none' });
+      expect(plain).toStrictEqual({ ...REST, system: 'SYSTEM PROMPT' });
+      expect(beta).toMatchObject({ system: 'SYSTEM PROMPT' });
+      for (const params of [plain, beta]) expect(JSON.stringify(params)).not.toContain('cache_control');
+    });
+
+    it('with systemContext: a second plain system block and no cache_control anywhere', async () => {
+      const { plain, beta } = await sent({ cache: 'none', systemContext: 'STABLE CONTEXT' });
+      const system = [
+        { type: 'text', text: 'SYSTEM PROMPT' },
+        { type: 'text', text: 'STABLE CONTEXT' },
+      ];
+      expect(plain).toStrictEqual({ ...REST, system });
+      expect(beta).toMatchObject({ system });
+      for (const params of [plain, beta]) expect(JSON.stringify(params)).not.toContain('cache_control');
+    });
   });
 });
 

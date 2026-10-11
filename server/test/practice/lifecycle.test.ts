@@ -111,7 +111,9 @@ describe('a whole session over HTTP', () => {
       expect(call?.purpose).toBe('junior');
       expect(call?.model).toBe('fake-junior');
       const content = call?.messages.at(-1)?.content ?? '';
-      expect(content).toContain((await toyFile('starter/README.md')).trimEnd());
+      expect(call?.systemContext).toContain((await toyFile('starter/README.md')).trimEnd());
+      expect(call?.cache).toBe('system');
+      expect(content).not.toContain('<task>');
       expect(content).toContain('<file path="src/app.js">');
       expect(content).toContain(fixed.trimEnd());
       expect(content).not.toContain('tests/tasks.test.js');

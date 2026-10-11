@@ -54,7 +54,12 @@ function describe(event: SessionEvent): Rendered {
       return { details: `${event.path}:${event.line}${matched}`, body: truncate(event.text, INSERT_MAX) };
     }
     case 'test_run': {
-      const parts = [`${event.scope} ${event.passed} passed, ${event.failed} failed, ${event.total} total`];
+      const counts = `${event.passed} passed, ${event.failed} failed, ${event.total} total`;
+      const label =
+        event.scope === 'final'
+          ? 'final run at submission (automatic, not run by the candidate; its results were not shown during the session):'
+          : event.scope;
+      const parts = [`${label} ${counts}`];
       if (event.failingTests.length > 0) {
         const more = event.failingTests.length - FAILING_MAX;
         parts.push(`failing: ${event.failingTests.slice(0, FAILING_MAX).join(', ')}${more > 0 ? ` (+${more} more)` : ''}`);

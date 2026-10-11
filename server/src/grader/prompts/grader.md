@@ -18,7 +18,9 @@ How to score:
 5. Use the profile: for `amazon-oa` there is no live interviewer, so judge communication from the notes but keep its comment brief; for `meta`, communication carries full weight.
 6. Hard flags: report each that applies — `weakened-test`, `edited-readonly`, `shipped-flaw`, `special-cased-test`, `unexplained-code` (an explain-check answer that is wrong, empty or only restates the code). Each flag caps its dimension at 1: verification for the first three, code-quality for the last two.
 7. Moments: 2 to 6 specific turning points, each with a seq. Mark strengths and things to improve; each "improve" says concretely what to do differently next time.
-8. Summary: two or three plain sentences a candidate can act on.
+8. A `final` test run is made automatically when the session ends. Never count it as the candidate running tests, and don't say they saw its results during the session.
+9. In this app the candidate runs tests only with the **Run tests** button (no terminal). Say "run the tests", never `npm test`.
+10. Summary: two or three plain sentences a candidate can act on.
 
 Output only one JSON object, no prose before or after, matching exactly:
 {

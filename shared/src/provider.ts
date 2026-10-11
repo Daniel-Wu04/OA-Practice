@@ -10,7 +10,19 @@ export interface CompletionRequest {
   purpose: CompletionPurpose;
   model: string;
   system: string;
+  /**
+   * Stable text sent as a second system block after `system`. Put session material here (not in `messages`)
+   * when it must stay byte-identical across calls so a `system` cache can reuse it.
+   */
+  systemContext?: string;
   messages: ChatMessage[];
+  /**
+   * Where the provider asks for prompt caching; required so every request states it on purpose.
+   * - `none`: no caching, for a request sent once (the grader).
+   * - `system`: cache `system` + `systemContext`, for a request whose `messages` change on every call (junior).
+   * - `conversation`: cache everything up to the last message, for an append-only conversation (coach).
+   */
+  cache: 'none' | 'system' | 'conversation';
   maxTokens: number;
   temperature?: number;
 }

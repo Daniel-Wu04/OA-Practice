@@ -111,6 +111,28 @@ describe('renderEventLog (synthetic events)', () => {
     expect(lines).toContain('#8 00:07 stage_complete main');
   });
 
+  it('labels the automatic final run as not run by the candidate, and leaves a visible run as it was', () => {
+    const run = (scope: 'visible' | 'final') => ({
+      type: 'test_run' as const,
+      runId: 'r1',
+      scope,
+      passed: 2,
+      failed: 1,
+      skipped: 0,
+      total: 3,
+      failingTests: ['t1'],
+      suiteErrors: 0,
+      timedOut: false,
+      durationMs: 5,
+    });
+    const lines = renderEventLog([ev(1, 726_000, run('final')), ev(2, 5000, run('visible'))]).split('\n');
+    expect(lines).toContain(
+      '#1 12:06 test_run final run at submission (automatic, not run by the candidate; its results were not shown during the session): 2 passed, 1 failed, 3 total | failing: t1',
+    );
+    expect(lines).toContain('#2 00:05 test_run visible 2 passed, 1 failed, 3 total | failing: t1');
+    expect(lines.join('\n')).not.toContain('final 2 passed');
+  });
+
   it('does not pad minutes beyond two digits, and floors seconds', () => {
     const lines = renderEventLog([
       ev(1, 100 * 60_000 + 5_999, { type: 'file_open', path: 'a.js' }),
