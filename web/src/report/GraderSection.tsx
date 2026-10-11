@@ -41,13 +41,18 @@ export function GraderSection({
   events,
   grading,
   onGrade,
+  notGradedReason,
 }: {
   report: GraderReport | undefined;
   events: SessionEvent[];
   grading: boolean;
   onGrade?: () => void;
+  /** Why this session cannot be graded (Learn sessions, sessions left early); replaces the Grade button. */
+  notGradedReason?: string;
 }) {
   const eventsBySeq = useMemo(() => new Map(events.map((event) => [event.seq, event])), [events]);
+
+  if (!report && notGradedReason) return <p className={styles.muted}>{notGradedReason}</p>;
 
   if (!report) {
     return (

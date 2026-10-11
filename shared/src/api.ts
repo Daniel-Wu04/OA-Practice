@@ -5,6 +5,7 @@ import type { TestRunResult } from './testing';
 import type { ExplainBlock } from './grader';
 import type { TokenUsage } from './provider';
 import type { FlawOutcome, MutationOperator } from './flaws';
+import type { LearnStateResponse } from './learn';
 
 /**
  * HTTP contract between web/ and server/. All bodies are JSON; errors are ApiError with a 4xx/5xx status.
@@ -33,6 +34,11 @@ export interface JuniorMessageView {
   model?: string;
   /** Tokens this response used (assistant messages only). */
   usage?: TokenUsage;
+  /**
+   * Learn mode only (D33): the code block that carries a planted bug, so the card can show its badge.
+   * Never set in Practice or Test mode.
+   */
+  planted?: { flawId: string; blockIndex: number };
 }
 
 // GET /api/scenarios
@@ -127,6 +133,8 @@ export interface ReportResponse {
   revealedFlaws?: RevealedFlaw[];
   /** The scenario's own bugs and fixes. Only once the session has ended; the UI hides it until asked. */
   answerKey?: AnswerKey;
+  /** Learn sessions only: the debrief (D36) — final playbook, scenario bugs (status from the final run), planted bugs. */
+  learn?: LearnStateResponse;
 }
 
 /** A planted "unreliable junior" bug, revealed after the session. */

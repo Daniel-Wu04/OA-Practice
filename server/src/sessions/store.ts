@@ -28,6 +28,8 @@ export interface SessionStore {
     firstStageId: string;
     settings: SessionSettings;
     now?: Date;
+    /** Default true. False (Learn mode, no timer): the summary has no `deadlineAt`. */
+    timed?: boolean;
   }): Promise<SessionSummary>;
   dir(sessionId: string): string;
   appendServer(sessionId: string, payload: ServerEventPayload, at?: Date): Promise<SessionEvent>;
@@ -176,7 +178,9 @@ export function createSessionStore(sessionsDir: string): SessionStore {
         settings: init.settings,
         status: 'active',
         startedAt,
-        deadlineAt: new Date(now.getTime() + init.timeLimitMinutes * 60_000).toISOString(),
+        ...(init.timed === false
+          ? {}
+          : { deadlineAt: new Date(now.getTime() + init.timeLimitMinutes * 60_000).toISOString() }),
       };
       return enqueue(sessionId, async () => {
         await writeJsonAtomic(filePath(sessionId, 'summary'), summary);

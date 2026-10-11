@@ -74,7 +74,7 @@ export const HARD_FLAG_LABELS: Record<HardFlagKind, string> = {
 export const END_REASON_LABELS: Record<SessionEndReason, string> = {
   submitted: 'Submitted',
   timeout: 'Time ran out',
-  abandoned: 'Abandoned',
+  abandoned: 'Left early',
 };
 
 export const STATUS_LABELS: Record<SessionStatus, string> = {

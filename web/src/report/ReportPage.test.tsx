@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AnswerKey, ExplainBlock, GraderReport, RevealedFlaw, SessionSummary } from '@lp/shared';
 import type { ReportPageProps } from '../contracts';
 import { ReportPage } from './ReportPage';
-import { formatDateTime } from './format';
+import { makeLearnState, makePlaybook, makeScenarioBug } from '../learn/testData';
+import { formatDateTime, formatOutcome } from './format';
 import { strong, weak } from './testData';
 
 afterEach(cleanup);
@@ -409,6 +410,134 @@ describe('ReportPage without a grader report', () => {
   it('does not show the wait note when not grading', () => {
     renderReport(ungraded, { onGrade: vi.fn() });
     expect(screen.queryByText(/this can take a few minutes/)).not.toBeInTheDocument();
+  });
+});
+
+describe('ReportPage Learn debrief', () => {
+  const NOT_GRADED = "Learn sessions aren't graded — the debrief above is your feedback.";
+  const ended = { ...strong, summary: { ...strong.summary, status: 'ended' as const, report: undefined } };
+  const learn = makeLearnState({
+    playbook: makePlaybook(6),
+    scenarioBugs: [
+      makeScenarioBug({
+        hints: [
+          { level: 1, text: 'A nudge.' },
+          { level: 2, text: 'A place.' },
+        ],
+        status: 'fixed',
+      }),
+      makeScenarioBug({ bugId: 'loose-bound', number: 2, topic: 'boundaries', status: 'open' }),
+    ],
+  });
+  const debrief = () => within(screen.getByRole('region', { name: 'Debrief' }));
+
+  it('adds a Debrief section right after the header and before the planted bugs', () => {
+    renderReport(strong, { learn });
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings.slice(0, 2)).toEqual(['Debrief', 'Planted bugs']);
+  });
+
+  it('shows the playbook count and the checklist in the same look as the Guide', () => {
+    renderReport(strong, { learn });
+    expect(debrief().getByRole('heading', { name: 'Playbook 6/9' })).toBeInTheDocument();
+    const steps = debrief().getAllByRole('listitem').filter((li) => li.hasAttribute('data-done'));
+    expect(steps).toHaveLength(9);
+    expect(steps.filter((li) => li.getAttribute('data-done') === 'true')).toHaveLength(6);
+    expect(steps[0]).toHaveTextContent('✓');
+    expect(steps[8]).toHaveTextContent('○');
+  });
+
+  it('lists each scenario bug as fixed or not fixed, with the hints used', () => {
+    renderReport(strong, { learn });
+    expect(debrief().getByRole('heading', { name: 'Bugs' })).toBeInTheDocument();
+    const bugs = debrief().getAllByRole('listitem').filter((li) => li.textContent?.includes('Bug '));
+    expect(bugs).toHaveLength(2);
+    expect(bugs[0]).toHaveTextContent('Bug 1 · Validation & guards — Fixed ✓');
+    expect(bugs[0]).toHaveTextContent('hints used: 2 of 3');
+    expect(bugs[1]).toHaveTextContent('Bug 2 · Boundaries — Not fixed');
+    expect(bugs[1]).toHaveTextContent('hints used: 0 of 3');
+  });
+
+  it('counts a bug that was never checked as not fixed', () => {
+    renderReport(strong, {
+      learn: makeLearnState({ scenarioBugs: [makeScenarioBug({ status: 'checked-at-submit' })] }),
+    });
+    expect(debrief().getByText(/Bug 1 · Validation & guards — Not fixed/)).toBeInTheDocument();
+  });
+
+  it('shows "Learn session" in place of the outcome line, even when the summary carries an outcome', () => {
+    renderReport(strong, { learn });
+    expect(strong.summary.outcome).toBeDefined();
+    expect(screen.getByText('Learn session', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.queryByText(formatOutcome(strong.summary.outcome))).not.toBeInTheDocument();
+    expect(screen.queryByText('Outcome not available')).not.toBeInTheDocument();
+  });
+
+  it('shows "Learn session" rather than "Outcome not available" when there is no outcome', () => {
+    renderReport({ ...strong, summary: { ...strong.summary, outcome: undefined } }, { learn });
+    expect(screen.getByText('Learn session', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.queryByText('Outcome not available')).not.toBeInTheDocument();
+  });
+
+  it('has no Debrief section without learn data', () => {
+    renderReport(strong);
+    expect(screen.queryByRole('region', { name: 'Debrief' })).not.toBeInTheDocument();
+  });
+
+  it('says Learn sessions are not graded instead of the grading UI, with no Grade button', () => {
+    renderReport(ended, { learn, onGrade: vi.fn() });
+    expect(screen.getByText(NOT_GRADED)).toBeInTheDocument();
+    expect(screen.queryByText('Not graded yet.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Grade/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('ReportPage session left early', () => {
+  const LEFT_EARLY = "You left this session early, so it isn't graded.";
+  const abandoned = {
+    ...strong,
+    summary: { ...strong.summary, status: 'ended' as const, endReason: 'abandoned' as const, report: undefined },
+  };
+
+  it('labels the end reason "Left early"', () => {
+    renderReport(abandoned);
+    expect(screen.getByText(new RegExp(`${formatDateTime(abandoned.summary.startedAt)} · Left early`))).toBeInTheDocument();
+  });
+
+  it('says the session is not graded instead of the grading UI, with no Grade button', () => {
+    renderReport(abandoned, { onGrade: vi.fn() });
+    expect(screen.getByText(LEFT_EARLY)).toBeInTheDocument();
+    expect(screen.queryByText('Not graded yet.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Grade/ })).not.toBeInTheDocument();
+  });
+
+  it('leaves a submitted session alone', () => {
+    renderReport({ ...strong, summary: { ...strong.summary, report: undefined } }, { onGrade: vi.fn() });
+    expect(screen.queryByText(LEFT_EARLY)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Grade this session' })).toBeInTheDocument();
+  });
+
+  it('shows "Left early — no final run" instead of "Outcome not available" when there is no outcome', () => {
+    renderReport({ ...abandoned, summary: { ...abandoned.summary, outcome: undefined } });
+    expect(screen.getByText('Left early — no final run', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.queryByText('Outcome not available')).not.toBeInTheDocument();
+  });
+
+  it('keeps the outcome line when a session left early has an outcome', () => {
+    renderReport(abandoned);
+    expect(screen.getByText(formatOutcome(abandoned.summary.outcome), { selector: 'p' })).toBeInTheDocument();
+    expect(screen.queryByText('Left early — no final run')).not.toBeInTheDocument();
+  });
+
+  it('still says "Outcome not available" for a session that ended another way without an outcome', () => {
+    renderReport({ ...strong, summary: { ...strong.summary, outcome: undefined } });
+    expect(screen.getByText('Outcome not available', { selector: 'p' })).toBeInTheDocument();
+  });
+
+  it('says the Learn message when a Learn session was left early', () => {
+    renderReport(abandoned, { learn: makeLearnState(), onGrade: vi.fn() });
+    expect(screen.getByText("Learn sessions aren't graded — the debrief above is your feedback.")).toBeInTheDocument();
+    expect(screen.queryByText(LEFT_EARLY)).not.toBeInTheDocument();
   });
 });
 

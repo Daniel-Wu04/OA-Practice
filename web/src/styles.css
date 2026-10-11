@@ -123,6 +123,15 @@ a {
   white-space: nowrap;
 }
 
+.session-pill {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 11px;
+}
+
 .session-bar-spacer {
   flex: 1;
 }
@@ -138,6 +147,22 @@ a {
   cursor: pointer;
 }
 
+.session-leave {
+  flex: none;
+  padding: 4px 16px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.session-leave:hover:not(:disabled) {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
 .session-run {
   flex: none;
   padding: 4px 16px;
@@ -150,12 +175,14 @@ a {
 }
 
 .session-submit:disabled,
+.session-leave:disabled,
 .session-run:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
 .session-submit:focus-visible,
+.session-leave:focus-visible,
 .session-run:focus-visible,
 .session-tab:focus-visible {
   outline: 2px solid var(--accent);
@@ -219,6 +246,36 @@ a {
 
 .session-tabpanel[hidden] {
   display: none;
+}
+
+/* Learn mode: the right column holds the Guide | Junior | Coach tabs. */
+.session-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+}
+
+.session-sidepanel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.session-sidepanel[hidden] {
+  display: none;
+}
+
+.session-sidepanel > * {
+  flex: 1;
+  min-height: 0;
+}
+
+.session-side-note {
+  margin: 0;
+  color: var(--muted);
 }
 
 .session-overlay {

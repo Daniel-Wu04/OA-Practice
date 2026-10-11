@@ -74,6 +74,29 @@
   color: var(--muted);
 }
 
+.sectionNote {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+.topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.topic {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .cardFoot {
   display: flex;
   align-items: center;

@@ -24,10 +24,13 @@ interface Rendered {
 
 function describe(event: SessionEvent): Rendered {
   switch (event.type) {
-    case 'session_start':
+    case 'session_start': {
+      // Learn mode has no timer, so the log must not suggest one.
+      const limit = event.settings.mode === 'learn' ? 'mode=learn (no time limit)' : `limit=${event.timeLimitMinutes}min`;
       return {
-        details: `scenario=${event.scenarioId} profile=${event.profile} limit=${event.timeLimitMinutes}min unreliable=${event.settings.unreliable ? 'on' : 'off'}`,
+        details: `scenario=${event.scenarioId} profile=${event.profile} ${limit} unreliable=${event.settings.unreliable ? 'on' : 'off'}`,
       };
+    }
     case 'session_end':
       return { details: event.reason };
     case 'stage_start':
@@ -72,6 +75,8 @@ function describe(event: SessionEvent): Rendered {
       return { details: '', body: event.text };
     case 'explain_check':
       return { details: `${event.blockId} ${event.path}:${event.startLine}-${event.endLine}`, body: event.answer };
+    case 'hint_open':
+      return { details: `opened hint ${event.level} for ${event.target === 'scenario' ? 'scenario bug' : 'planted bug'} ${event.bugId}` };
   }
 }
 

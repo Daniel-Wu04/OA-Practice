@@ -49,3 +49,4 @@ export const juniorKey = (sessionId: string) => `junior:${sessionId}`;
 export const endKey = (sessionId: string) => `end:${sessionId}`;
 export const gradeKey = (sessionId: string) => `grade:${sessionId}`;
 export const coachKey = (sessionId: string) => `coach:${sessionId}`;
+export const hintKey = (sessionId: string) => `hint:${sessionId}`;

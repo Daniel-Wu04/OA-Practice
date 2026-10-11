@@ -271,3 +271,52 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
 }
+
+/* Learn mode: the planted-bug strip on a code card */
+.planted {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+.plantedCaught {
+  border-left-color: var(--success);
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+}
+
+.plantedStrip {
+  margin: 0;
+  font-weight: 600;
+}
+
+.plantedActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.plantedHints {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
+}
+
+.plantedError {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.codeLine {
+  display: block;
+}
+
+.codeLineHit {
+  background: color-mix(in srgb, var(--danger) 25%, transparent);
+}

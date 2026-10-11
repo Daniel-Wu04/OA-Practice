@@ -1,5 +1,6 @@
 export * from './scenario';
 export * from './topics';
+export * from './learn';
 export * from './testing';
 export * from './events';
 export * from './session';

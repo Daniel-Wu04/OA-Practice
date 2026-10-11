@@ -7,13 +7,20 @@ import styles from './CoachPanel.module.css';
 
 const INTRO = 'Ask anything about this session — the bugs, your choices, what to try next.';
 
-const EXAMPLE_QUESTIONS = [
+const DEFAULT_SUGGESTIONS = [
   'Explain the bugs in this scenario simply.',
   'What should I have done in the first five minutes?',
   'Which of my AI prompts was best, and why?',
 ];
 
-export function CoachPanel({ messages, sending, modelLabel, onSend }: CoachPanelProps) {
+export function CoachPanel({
+  messages,
+  sending,
+  modelLabel,
+  onSend,
+  suggestions = DEFAULT_SUGGESTIONS,
+  embedded = false,
+}: CoachPanelProps) {
   const [text, setText] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -46,7 +53,7 @@ export function CoachPanel({ messages, sending, modelLabel, onSend }: CoachPanel
   }
 
   return (
-    <section className={styles.panel} aria-label="Coach chat">
+    <section className={embedded ? `${styles.panel} ${styles.embedded}` : styles.panel} aria-label="Coach chat">
       <header className={styles.header}>
         <h2 className={styles.title}>Ask the coach</h2>
         <span className={styles.model}>{modelLabel}</span>
@@ -54,9 +61,9 @@ export function CoachPanel({ messages, sending, modelLabel, onSend }: CoachPanel
       <p className={styles.intro}>{INTRO}</p>
 
       <div ref={listRef} className={styles.list} role="log" aria-live="polite" aria-label="Conversation" tabIndex={0}>
-        {messages.length === 0 && !sending && (
+        {messages.length === 0 && !sending && suggestions.length > 0 && (
           <ul className={styles.examples} aria-label="Example questions">
-            {EXAMPLE_QUESTIONS.map((question) => (
+            {suggestions.map((question) => (
               <li key={question}>
                 <button type="button" className={styles.example} onClick={() => onSend(question)}>
                   {question}

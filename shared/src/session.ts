@@ -17,7 +17,15 @@ export const SESSION_LAYOUT = {
   workspace: 'workspace',
 } as const;
 
+/**
+ * Learn → Practice → Test (PLAN.md D30). Learning scenarios run only in `learn`; practice scenarios in
+ * `practice` (from L4) or `test`. Absent (sessions created before L2) means `test`.
+ */
+export type SessionMode = 'learn' | 'practice' | 'test';
+
 export interface SessionSettings {
+  /** Absent means `test`. In `learn` the server forces `unreliable: true` and `flawRate: 0.5` (D33). */
+  mode?: SessionMode;
   /** Model id for the junior assistant; the default is chosen in M6. */
   juniorModel: string;
   /** "Unreliable junior": inject flaws into some code-bearing responses. */
@@ -51,8 +59,8 @@ export interface SessionSummary {
   settings: SessionSettings;
   status: SessionStatus;
   startedAt: string;
-  /** startedAt + the scenario's time limit. */
-  deadlineAt: string;
+  /** startedAt + the scenario's time limit. Absent in Learn mode (no timer). */
+  deadlineAt?: string;
   endedAt?: string;
   endReason?: SessionEndReason;
   outcome?: OutcomeScore;

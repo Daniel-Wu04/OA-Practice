@@ -1,9 +1,13 @@
 import type { Ref } from 'react';
 import type {
+  AnswerKey,
   ClientEvent,
   ExplainBlock,
   FileEntry,
   JuniorMessageView,
+  LearnStateResponse,
+  PlantedBugView,
+  RevealedFlaw,
   ScenarioListItem,
   SessionEvent,
   SessionSettings,
@@ -123,6 +127,10 @@ export interface JuniorPanelProps {
   onSend: (text: string, contextFiles: string[]) => void;
   onApply: (block: AiBlockRef) => void;
   onCopy: (block: AiBlockRef) => void;
+  /** Learn mode only: the planted bugs from the learn state, matched to code blocks by message id + block index. */
+  plantedBugs?: PlantedBugView[];
+  /** Learn mode only: open the next hint level for one planted bug. Rejects with the server's message on failure. */
+  onOpenPlantedHint?: (flawId: string) => Promise<void>;
 }
 
 // ---------------------------------------------------------------- web/src/report/ → `HomePage`, `ReportPage`, `HistoryPage`
@@ -147,6 +155,11 @@ export interface ReportPageProps {
   grading: boolean;
   /** Absent until M7 (the Grade button is hidden). */
   onGrade?: () => void;
+  /** Present once the session has ended and the server revealed them. */
+  revealedFlaws?: RevealedFlaw[];
+  answerKey?: AnswerKey;
+  /** Learn sessions only: the debrief (final playbook and scenario bugs). */
+  learn?: LearnStateResponse;
 }
 
 /** Post-session coach chat on the report page (web/src/report/). */
@@ -155,6 +168,10 @@ export interface CoachPanelProps {
   sending: boolean;
   modelLabel: string;
   onSend: (text: string) => void;
+  /** Example questions shown while the chat is empty. Defaults to the report-page ones. */
+  suggestions?: string[];
+  /** Fit a narrow column (the in-session Coach tab) instead of the centred report-page layout. */
+  embedded?: boolean;
 }
 
 export interface HistoryPageProps {

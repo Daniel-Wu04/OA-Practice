@@ -1,6 +1,12 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { DEFAULT_SESSION_SETTINGS, type CreateSessionResponse, type SessionSettings } from '@lp/shared';
+import {
+  DEFAULT_SESSION_SETTINGS,
+  type CreateSessionResponse,
+  type ScenarioKind,
+  type SessionMode,
+  type SessionSettings,
+} from '@lp/shared';
 import { createWorkspace } from '../scenarios';
 import { badRequest, conflict, isRecord } from './errors';
 import { loadScenarioById, starterDir } from './scenario';
@@ -9,13 +15,21 @@ import { workspaceDir } from './session';
 import { getSessionView } from './view';
 
 const MAX_MODEL_CHARS = 100;
+const MODES: readonly SessionMode[] = ['learn', 'practice', 'test'];
+/** D33: Learn mode always has the unreliable junior, at this flaw rate. */
+const LEARN_FLAW_RATE = 0.5;
 
 /** `defaults` (DEFAULT_SESSION_SETTINGS unless given) with the known, valid fields of `raw` merged over it. */
 export function parseSettings(raw: unknown, defaults: SessionSettings = DEFAULT_SESSION_SETTINGS): SessionSettings {
   const settings = { ...defaults };
   if (raw === undefined) return settings;
   if (!isRecord(raw)) throw badRequest('settings must be an object');
-  const { juniorModel, unreliable, flawRate } = raw;
+  const { mode, juniorModel, unreliable, flawRate } = raw;
+  if (mode !== undefined) {
+    const known = MODES.find((m) => m === mode);
+    if (known === undefined) throw badRequest(`settings.mode must be one of ${MODES.join(', ')}`);
+    settings.mode = known;
+  }
   if (juniorModel !== undefined) {
     if (typeof juniorModel !== 'string' || juniorModel.trim() === '' || juniorModel.length > MAX_MODEL_CHARS) {
       throw badRequest(`settings.juniorModel must be a non-empty string of at most ${MAX_MODEL_CHARS} characters`);
@@ -35,6 +49,20 @@ export function parseSettings(raw: unknown, defaults: SessionSettings = DEFAULT_
   return settings;
 }
 
+/**
+ * The mode rules (PLAN.md D30, D31, D33): learning scenarios run only in Learn mode, which forces the
+ * unreliable junior at LEARN_FLAW_RATE; practice scenarios run in Test mode (Practice mode arrives in L4).
+ */
+function settingsForMode(settings: SessionSettings, kind: ScenarioKind): SessionSettings {
+  if (kind === 'learning') {
+    if (settings.mode !== undefined && settings.mode !== 'learn') throw badRequest('Learning scenarios run in Learn mode.');
+    return { ...settings, mode: 'learn', unreliable: true, flawRate: LEARN_FLAW_RATE };
+  }
+  if (settings.mode === 'learn') throw badRequest('Learn mode needs a learning scenario.');
+  if (settings.mode === 'practice') throw badRequest('Practice mode is not available yet.');
+  return { ...settings, mode: 'test' };
+}
+
 export async function createSession(services: PracticeServices, body: unknown): Promise<CreateSessionResponse> {
   const input = isRecord(body) ? body : {};
   // A real provider needs a real model id; the fake one keeps `fake-junior`.
@@ -42,8 +70,9 @@ export async function createSession(services: PracticeServices, body: unknown): 
     services.provider.name === 'fake'
       ? DEFAULT_SESSION_SETTINGS
       : { ...DEFAULT_SESSION_SETTINGS, juniorModel: services.juniorModel };
-  const settings = parseSettings(input.settings, defaults);
+  const parsed = parseSettings(input.settings, defaults);
   const scenario = await loadScenarioById(services.scenariosDir, input.scenarioId);
+  const settings = settingsForMode(parsed, scenario.manifest.kind);
   const starter = starterDir(scenario);
   const jest = await fs.stat(path.join(starter, 'node_modules', 'jest')).catch(() => null);
   if (!jest) throw conflict(`Dependencies missing: run npm install in ${starter}`);
@@ -59,6 +88,8 @@ export async function createSession(services: PracticeServices, body: unknown): 
     firstStageId: firstStage.id,
     settings,
     now: services.now(),
+    // Learn mode has no timer.
+    timed: settings.mode !== 'learn',
   });
   await createWorkspace(scenario, workspaceDir(services, summary.sessionId));
   return { session: await getSessionView(services, summary.sessionId) };

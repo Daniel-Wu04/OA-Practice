@@ -36,6 +36,10 @@ export function summarizeEvent(event: SessionEvent): string {
       return `Reverted ${event.path}`;
     case 'readonly_violation':
       return `Tried to edit read-only ${event.path}`;
+    case 'hint_open':
+      return event.target === 'planted'
+        ? `Opened hint ${event.level} for the planted bug`
+        : `Opened hint ${event.level} for bug ${event.bugId}`;
     default: {
       const unreachable: never = event;
       return String((unreachable as { type?: string }).type ?? 'event');

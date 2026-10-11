@@ -17,6 +17,8 @@ import {
 import { useEventQueue } from '../hooks/useEventQueue';
 import { useResource } from '../hooks/useResource';
 import { JuniorPanel } from '../junior';
+import { GuidePanel, coachModelLabel, useCoachChat, useLearnState } from '../learn';
+import { CoachPanel } from '../report';
 import { NotesPanel, TaskPanel, TestPanel, Timer } from '../session';
 import { LoadError, Loading, NotFound } from '../ui/LoadState';
 import { ToastList, useToasts } from '../ui/Toasts';
@@ -36,6 +38,21 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'task', label: 'Task' },
   { id: 'tests', label: 'Tests' },
 ];
+
+/** The right-hand column in Learn mode. */
+type SideTab = 'guide' | 'junior' | 'coach';
+const SIDE_TABS: { id: SideTab; label: string }[] = [
+  { id: 'guide', label: 'Guide' },
+  { id: 'junior', label: 'Junior' },
+  { id: 'coach', label: 'Coach' },
+];
+
+const COACH_SUGGESTIONS = [
+  'What should I do next?',
+  'Explain the failing test in plain words.',
+  'What does this error mean?',
+];
+const LEAVE_PROMPT = "Leave this session? It ends now and won't be graded.";
 
 function stageInfo(view: SessionView): StageInfo | undefined {
   const stages = view.manifest.stages;
@@ -90,7 +107,9 @@ function SessionScreen({
   const [applyRequest, setApplyRequest] = useState<ApplyRequest | null>(null);
   const [lastResult, setLastResult] = useState<TestRunResult | null>(null);
   const [tab, setTab] = useState<Tab>('task');
+  const [sideTab, setSideTab] = useState<SideTab>('guide');
   const [ending, setEnding] = useState(false);
+  const [endingReason, setEndingReason] = useState<'submitted' | 'timeout' | 'abandoned'>('submitted');
   const endingRef = useRef(false);
   const [runningTests, setRunningTests] = useState(false);
   const runningTestsRef = useRef(false);
@@ -102,6 +121,9 @@ function SessionScreen({
   const stage = stageInfo(view);
   const aiBlocks = useMemo(() => aiBlocksOf(messages), [messages]);
   const summary = view.summary;
+  const isLearn = summary.settings.mode === 'learn';
+  const learn = useLearnState(sessionId, isLearn);
+  const coach = useCoachChat(sessionId, isLearn, toast);
 
   /** The ordering guarantee: edits and buffered events reach the server before the action they precede. */
   async function beforeServerAction(): Promise<void> {
@@ -135,6 +157,14 @@ function SessionScreen({
     }
   }
 
+  /** Learn mode: re-read the guide once the server has the events that changed it. A no-op in other modes. */
+  async function refreshLearn() {
+    if (!isLearn) return;
+    // The playbook is computed from the server's log, so let buffered events (notes, applies) land first.
+    await queue.flush().catch(() => {});
+    await learn.refresh();
+  }
+
   /**
    * Save, run the visible tests, show the result. Resolves null when the latest edits could not be
    * saved first (already toasted); throws when the run itself fails.
@@ -148,6 +178,7 @@ function SessionScreen({
       setLastResult(result);
       setTab('tests');
       void refreshView();
+      void refreshLearn();
       return result;
     } finally {
       runningTestsRef.current = false;
@@ -174,6 +205,7 @@ function SessionScreen({
       if (!(await savedFirst())) return;
       const { prompt, response } = await sendJuniorMessage(sessionId, { text, contextFiles });
       setMessages((current) => [...current, prompt, response]);
+      void refreshLearn();
     } catch (error) {
       toast(errorMessage(error));
     } finally {
@@ -181,9 +213,10 @@ function SessionScreen({
     }
   }
 
-  async function end(reason: 'submitted' | 'timeout') {
+  async function end(reason: 'submitted' | 'timeout' | 'abandoned') {
     if (endingRef.current) return;
     endingRef.current = true;
+    setEndingReason(reason);
     setEnding(true);
     const stopEnding = () => {
       endingRef.current = false;
@@ -215,10 +248,17 @@ function SessionScreen({
     void end('submitted');
   }
 
+  function leave() {
+    if (endingRef.current) return;
+    if (!window.confirm(LEAVE_PROMPT)) return;
+    void end('abandoned');
+  }
+
   function addNote(text: string) {
     const at = new Date().toISOString();
     queue.enqueue([{ type: 'note', text, at }]);
     setNotes((current) => [...current, { at, text }]);
+    void refreshLearn();
   }
 
   async function saveWorkspaceFile(path: string, content: string) {
@@ -233,6 +273,7 @@ function SessionScreen({
 
   function onApplyDone(result: ApplyResult) {
     if (!result.ok) toast(result.reason);
+    else void refreshLearn();
   }
 
   function onTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -243,18 +284,58 @@ function SessionScreen({
     document.getElementById(`${baseId}-tab-${next}`)?.focus();
   }
 
+  function onSideTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const index = SIDE_TABS.findIndex(({ id }) => id === sideTab);
+    const step = event.key === 'ArrowRight' ? 1 : -1;
+    const next = SIDE_TABS[(index + step + SIDE_TABS.length) % SIDE_TABS.length]!.id;
+    setSideTab(next);
+    document.getElementById(`${baseId}-side-tab-${next}`)?.focus();
+  }
+
+  const juniorPanel = (
+    <JuniorPanel
+      messages={messages}
+      files={view.files}
+      activePath={activePath}
+      disabled={stage && !stage.aiAllowed ? { reason: AI_OFF_REASON } : undefined}
+      sending={sending}
+      modelLabel={summary.settings.juniorModel}
+      showApply={summary.profile === 'amazon-oa'}
+      contextNote={CONTEXT_NOTES[summary.profile]}
+      onSend={(text, contextFiles) => void sendToJunior(text, contextFiles)}
+      onApply={(block) => setApplyRequest({ ...block, id: crypto.randomUUID() })}
+      onCopy={() => {}}
+      plantedBugs={isLearn ? learn.state?.plantedBugs : undefined}
+      onOpenPlantedHint={
+        isLearn
+          ? async (flawId) => {
+              await learn.openHint({ target: 'planted', bugId: flawId });
+            }
+          : undefined
+      }
+    />
+  );
+
   return (
     <>
       <div className="session" inert={ending}>
         <div className="session-bar">
           <h2 className="session-title">{summary.scenarioTitle}</h2>
+          {isLearn && <span className="session-pill">Learn mode</span>}
           {stage && (
             <span className="session-stage">{`Stage ${stage.index + 1} of ${stage.total} · ${stage.title}`}</span>
           )}
           <span className="session-bar-spacer" />
-          <Timer deadlineAt={summary.deadlineAt} onExpire={() => void end('timeout')} />
+          {summary.deadlineAt !== undefined && (
+            <Timer deadlineAt={summary.deadlineAt} onExpire={() => void end('timeout')} />
+          )}
           <button type="button" className="session-run" disabled={ending || runningTests} onClick={runFromTopBar}>
             {runningTests ? 'Running…' : 'Run tests'}
+          </button>
+          <button type="button" className="session-leave" disabled={ending} onClick={leave}>
+            Leave
           </button>
           <button type="button" className="session-submit" disabled={ending} onClick={submit}>
             Submit
@@ -276,21 +357,86 @@ function SessionScreen({
           />
         </section>
 
-        <section className="session-panel session-junior" aria-label="Junior AI">
-          <JuniorPanel
-            messages={messages}
-            files={view.files}
-            activePath={activePath}
-            disabled={stage && !stage.aiAllowed ? { reason: AI_OFF_REASON } : undefined}
-            sending={sending}
-            modelLabel={summary.settings.juniorModel}
-            showApply={summary.profile === 'amazon-oa'}
-            contextNote={CONTEXT_NOTES[summary.profile]}
-            onSend={(text, contextFiles) => void sendToJunior(text, contextFiles)}
-            onApply={(block) => setApplyRequest({ ...block, id: crypto.randomUUID() })}
-            onCopy={() => {}}
-          />
-        </section>
+        {isLearn ? (
+          <section className="session-panel session-junior" aria-label="Guide, Junior AI and Coach">
+            <div className="session-side">
+              <div className="session-tabs" role="tablist" aria-label="Guide, Junior AI and Coach" onKeyDown={onSideTabKeyDown}>
+                {SIDE_TABS.map(({ id, label }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    id={`${baseId}-side-tab-${id}`}
+                    aria-selected={sideTab === id}
+                    aria-controls={`${baseId}-side-panel-${id}`}
+                    tabIndex={sideTab === id ? 0 : -1}
+                    className="session-tab"
+                    onClick={() => setSideTab(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {/* All three panels stay mounted so switching tabs keeps their state. */}
+              <div
+                role="tabpanel"
+                id={`${baseId}-side-panel-guide`}
+                aria-labelledby={`${baseId}-side-tab-guide`}
+                className="session-sidepanel"
+                hidden={sideTab !== 'guide'}
+              >
+                <GuidePanel
+                  state={learn.state}
+                  refreshError={learn.error}
+                  onOpenHint={learn.openHint}
+                  onAskCoach={() => setSideTab('coach')}
+                />
+              </div>
+              <div
+                role="tabpanel"
+                id={`${baseId}-side-panel-junior`}
+                aria-labelledby={`${baseId}-side-tab-junior`}
+                className="session-sidepanel"
+                hidden={sideTab !== 'junior'}
+              >
+                {juniorPanel}
+              </div>
+              <div
+                role="tabpanel"
+                id={`${baseId}-side-panel-coach`}
+                aria-labelledby={`${baseId}-side-tab-coach`}
+                className="session-sidepanel"
+                hidden={sideTab !== 'coach'}
+              >
+                {coach.messages ? (
+                  <CoachPanel
+                    embedded
+                    messages={coach.messages}
+                    sending={coach.asking}
+                    modelLabel={coachModelLabel(coach.messages)}
+                    suggestions={COACH_SUGGESTIONS}
+                    onSend={(text) => void coach.ask(text)}
+                  />
+                ) : coach.loadError !== null ? (
+                  <p role="status" className="session-side-note">
+                    Couldn&apos;t load the coach chat: {coach.loadError}{' '}
+                    <button type="button" onClick={coach.reload}>
+                      Retry
+                    </button>
+                  </p>
+                ) : (
+                  <p role="status" className="session-side-note">
+                    Loading the coach…
+                  </p>
+                )}
+              </div>
+            </div>
+          </section>
+        ) : (
+          <section className="session-panel session-junior" aria-label="Junior AI">
+            {juniorPanel}
+          </section>
+        )}
 
         <section className="session-panel session-bottom" aria-label="Task and tests">
           <div className="session-tabs" role="tablist" aria-label="Task and tests" onKeyDown={onTabKeyDown}>
@@ -339,7 +485,7 @@ function SessionScreen({
       {ending && (
         <div className="session-overlay" role="dialog" aria-modal="true" aria-label="Ending session">
           <p className="session-overlay-text" role="status">
-            Running the final tests…
+            {endingReason === 'abandoned' ? 'Leaving the session…' : 'Running the final tests…'}
           </p>
         </div>
       )}

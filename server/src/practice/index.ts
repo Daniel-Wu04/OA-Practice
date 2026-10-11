@@ -12,3 +12,5 @@ export { listCoachMessages, sendCoachMessage } from './coach';
 export { gradeEndedSession } from './grade';
 export { buildMetricsInput } from './metricsInput';
 export { resolveFile } from './paths';
+export { computeLearnState, getLearnState, openHint } from './learn';
+export type { LearnStateInput } from './learn';

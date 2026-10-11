@@ -3,6 +3,7 @@ import path from 'node:path';
 import type {
   ChatMessage,
   CompletionResult,
+  InjectedFlaw,
   JuniorMessageView,
   ScenarioManifest,
   SendJuniorMessageResponse,
@@ -18,7 +19,7 @@ import { exclusive, juniorKey } from './inflight';
 import { resolveFile, type ResolvedFile } from './paths';
 import { loadScenarioById, readTaskText } from './scenario';
 import type { PracticeServices } from './services';
-import { currentStageId, eventsOf, requireActive, workspaceDir } from './session';
+import { currentStageId, eventsOf, requireActive, sessionMode, workspaceDir } from './session';
 
 const MAX_TEXT_CHARS = 8_000;
 const MAX_CONTEXT_FILES = 10;
@@ -34,7 +35,10 @@ function promptView(event: SessionEventOf<'ai_prompt'>): JuniorMessageView {
   return { messageId: event.messageId, role: 'user', text: event.text, at: event.at, contextFiles: event.contextFiles };
 }
 
-function responseView(event: SessionEventOf<'ai_response'>): JuniorMessageView {
+type Planted = NonNullable<JuniorMessageView['planted']>;
+
+/** `planted` is set only in Learn sessions (D33): which block carries the flaw, nothing else about it. */
+function responseView(event: SessionEventOf<'ai_response'>, planted?: Planted): JuniorMessageView {
   return {
     messageId: event.messageId,
     role: 'assistant',
@@ -43,14 +47,20 @@ function responseView(event: SessionEventOf<'ai_response'>): JuniorMessageView {
     codeBlocks: event.codeBlocks,
     model: event.model,
     usage: event.usage,
+    ...(planted === undefined ? {} : { planted }),
   };
 }
 
+const plantedOf = (flaw: InjectedFlaw): Planted => ({ flawId: flaw.id, blockIndex: flaw.blockIndex });
+
 export async function listJuniorMessages(services: PracticeServices, sessionId: string): Promise<JuniorMessageView[]> {
+  const summary = await services.store.readSummary(sessionId);
   const events = await services.store.readEvents(sessionId);
+  const flaws = sessionMode(summary) === 'learn' ? await services.store.readFlaws(sessionId) : [];
+  const plantedBy = new Map(flaws.map((flaw) => [flaw.responseMessageId, plantedOf(flaw)]));
   return events.flatMap((event) => {
     if (event.type === 'ai_prompt') return [promptView(event)];
-    if (event.type === 'ai_response') return [responseView(event)];
+    if (event.type === 'ai_response') return [responseView(event, plantedBy.get(event.messageId))];
     return [];
   });
 }
@@ -217,6 +227,7 @@ export function sendJuniorMessage(
     )) as SessionEventOf<'ai_response'>;
     if (shown.flaw) await store.appendFlaw(sessionId, shown.flaw);
 
-    return { prompt: promptView(prompt), response: responseView(response) };
+    const planted = shown.flaw && sessionMode(summary) === 'learn' ? plantedOf(shown.flaw) : undefined;
+    return { prompt: promptView(prompt), response: responseView(response, planted) };
   });
 }

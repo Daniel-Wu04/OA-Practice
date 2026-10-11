@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ClientEvent, JuniorMessageView, SessionView } from '@lp/shared';
+import type { ClientEvent, HintView, JuniorMessageView, OpenHintRequest, SessionView } from '@lp/shared';
+import { HINT_TEXTS, makeLearnState, makePlantedBug, makePlaybook, makeScenarioBug } from '../learn/testData';
 import SessionRoute, { EVENTS_DROPPED_MESSAGE, SAVE_FAILED_MESSAGE } from './SessionRoute';
 import {
   SESSION_ID,
@@ -575,5 +576,392 @@ describe('SessionRoute timer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await act(async () => {});
     expect(fetch.callsTo('POST', `${BASE}/end`)).toHaveLength(1);
+  });
+});
+
+describe('SessionRoute Leave', () => {
+  it('asks first; on OK it ends with reason abandoned and goes to the report', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { user, callsTo, calls } = await setup();
+    fakeWorkspace.pendingEvents = [fileEdit];
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
+
+    expect(confirm).toHaveBeenCalledWith("Leave this session? It ends now and won't be graded.");
+    await waitFor(() => expect(window.location.hash).toBe(`#/report/${SESSION_ID}`));
+    // Same path as Submit: the last edits are flushed and sent before the session ends. (Earlier tests'
+    // event queues can still be delivering into this fetch mock, so check the order, not the exact list.)
+    const log = actions();
+    expect(log.indexOf('workspace.flush')).toBeGreaterThan(-1);
+    expect(log.indexOf('workspace.flush')).toBeLessThan(log.indexOf(`POST ${BASE}/end`));
+    expect(log.indexOf(`POST ${BASE}/events`)).toBeLessThan(log.indexOf(`POST ${BASE}/end`));
+    expect(eventBodies(calls)).toContainEqual(fileEdit);
+    expect(callsTo('POST', `${BASE}/end`)).toHaveLength(1);
+    expect(callsTo('POST', `${BASE}/end`)[0]?.body).toEqual({ reason: 'abandoned' });
+  });
+
+  it('says "Leaving the session…" while it ends, not "Running the final tests…"', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const endReply = deferred<Reply>();
+    const { user } = await setup({ [`POST ${BASE}/end`]: () => endReply.promise });
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
+
+    const overlay = await screen.findByRole('dialog', { name: 'Ending session' });
+    expect(within(overlay).getByText('Leaving the session…')).toBeInTheDocument();
+    expect(screen.queryByText('Running the final tests…')).not.toBeInTheDocument();
+
+    endReply.resolve({ body: { summary: makeSummary({ status: 'ended' }), explainBlocks: [] } });
+    await waitFor(() => expect(window.location.hash).toBe(`#/report/${SESSION_ID}`));
+  });
+
+  it('keeps "Running the final tests…" for Submit', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const endReply = deferred<Reply>();
+    const { user } = await setup({ [`POST ${BASE}/end`]: () => endReply.promise });
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(await screen.findByText('Running the final tests…')).toBeInTheDocument();
+    expect(screen.queryByText('Leaving the session…')).not.toBeInTheDocument();
+    endReply.resolve({ body: { summary: makeSummary({ status: 'ended' }), explainBlocks: [] } });
+    await waitFor(() => expect(window.location.hash).toBe(`#/report/${SESSION_ID}`));
+  });
+
+  it('posts nothing when the confirm is cancelled', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const { user, callsTo } = await setup();
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
+    expect(fakeWorkspace.flush).not.toHaveBeenCalled();
+    expect(callsTo('POST', `${BASE}/end`)).toHaveLength(0);
+    expect(window.location.hash).toBe('');
+    expect(screen.queryByText('Running the final tests…')).not.toBeInTheDocument();
+  });
+
+  it('sits before Submit in the bar', async () => {
+    await setup();
+    const labels = within(document.querySelector<HTMLElement>('.session-bar')!)
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+    expect(labels).toEqual(['Run tests', 'Leave', 'Submit']);
+  });
+});
+
+describe('SessionRoute Test mode is unchanged by Learn', () => {
+  it('has the timer, one Junior AI region with no Guide/Coach tabs, and never asks for the learn state', async () => {
+    const { calls } = await setup();
+    expect(screen.getByRole('timer')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Junior AI' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Guide' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Coach' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Learn mode')).not.toBeInTheDocument();
+    expect(calls.some((c) => c.path.startsWith('/api/learn') || c.path.startsWith('/api/coach'))).toBe(false);
+  });
+
+  it('treats an explicit test mode the same way', async () => {
+    await setup({
+      [`GET ${BASE}`]: {
+        body: makeView({ summary: makeSummary({ settings: { juniorModel: 'fake-junior', unreliable: false, flawRate: 0.25, mode: 'test' } }) }),
+      },
+    });
+    expect(screen.queryByRole('tab', { name: 'Guide' })).not.toBeInTheDocument();
+    expect(screen.getByRole('timer')).toBeInTheDocument();
+  });
+
+  it('shows no timer and never ends by timeout when the summary has no deadline', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { callsTo } = await setup({
+      [`GET ${BASE}`]: { body: makeView({ summary: makeSummary({ deadlineAt: undefined }) }) },
+    });
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+    await act(async () => {});
+    expect(callsTo('POST', `${BASE}/end`)).toHaveLength(0);
+    expect(confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe('SessionRoute Learn mode', () => {
+  const LEARN = `/api/learn/${SESSION_ID}`;
+  const COACH = `/api/coach/${SESSION_ID}/messages`;
+
+  const learnView = (overrides: Partial<SessionView> = {}): SessionView =>
+    makeView({
+      summary: makeSummary({
+        settings: { juniorModel: 'fake-junior', unreliable: true, flawRate: 0.5, mode: 'learn' },
+        deadlineAt: undefined,
+      }),
+      ...overrides,
+    });
+
+  const coachReply: JuniorMessageView = {
+    messageId: 'c1',
+    role: 'assistant',
+    at: '2026-10-10T09:02:00.000Z',
+    text: 'Start by running the tests.',
+    model: 'fake-coach',
+  };
+
+  async function setupLearn(overrides: Record<string, Handler> = {}) {
+    const fetch = mockFetch(
+      routes({
+        [`GET ${BASE}`]: { body: learnView() },
+        [`GET ${LEARN}`]: { body: makeLearnState({ playbook: makePlaybook(2) }) },
+        [`GET ${COACH}`]: { body: [] },
+        [`POST ${COACH}`]: ({ body }) => ({
+          body: {
+            prompt: { messageId: 'cu1', role: 'user', at: '2026-10-10T09:03:00.000Z', text: (body as { text: string }).text },
+            response: coachReply,
+          },
+        }),
+        ...overrides,
+      }),
+    );
+    const user = userEvent.setup();
+    render(<SessionRoute sessionId={SESSION_ID} />);
+    await screen.findByRole('button', { name: 'Submit' });
+    await screen.findByRole('heading', { name: 'Playbook 2 / 9' });
+    callLog.length = 0;
+    // The mount loads (learn state, coach history) are done; tests count what happens after.
+    const baseline = { learn: fetch.callsTo('GET', LEARN).length, coach: fetch.callsTo('GET', COACH).length };
+    return {
+      ...fetch,
+      user,
+      learnReads: () => fetch.callsTo('GET', LEARN).length - baseline.learn,
+      coachReads: () => fetch.callsTo('GET', COACH).length - baseline.coach,
+    };
+  }
+
+  const sideTab = (name: string) => screen.getByRole('tab', { name });
+
+  describe('layout', () => {
+    it('shows the Learn mode pill, no timer, and Guide | Junior | Coach tabs with Guide first', async () => {
+      await setupLearn();
+      expect(screen.getByText('Learn mode', { selector: '.session-bar *' })).toBeInTheDocument();
+      expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Leave' })).toBeInTheDocument();
+
+      const tabs = within(screen.getByRole('tablist', { name: 'Guide, Junior AI and Coach' })).getAllByRole('tab');
+      expect(tabs.map((tab) => tab.textContent)).toEqual(['Guide', 'Junior', 'Coach']);
+      expect(sideTab('Guide')).toHaveAttribute('aria-selected', 'true');
+      expect(sideTab('Junior')).toHaveAttribute('aria-selected', 'false');
+      expect(screen.getByRole('heading', { name: 'Playbook 2 / 9' })).toBeVisible();
+    });
+
+    it('keeps all three panels mounted and hides the ones that are not selected', async () => {
+      const { user } = await setupLearn();
+      const panel = (name: string) => document.getElementById(sideTab(name).getAttribute('aria-controls')!)!;
+      expect(panel('Guide')).not.toHaveAttribute('hidden');
+      expect(panel('Junior')).toHaveAttribute('hidden');
+      expect(panel('Coach')).toHaveAttribute('hidden');
+      expect(within(panel('Junior')).getByLabelText('Message the junior AI')).toBeInTheDocument();
+
+      await user.click(sideTab('Junior'));
+      expect(panel('Guide')).toHaveAttribute('hidden');
+      expect(panel('Junior')).not.toHaveAttribute('hidden');
+      expect(screen.getByLabelText('Message the junior AI')).toBeVisible();
+
+      // A draft survives a trip to another tab.
+      await user.type(screen.getByLabelText('Message the junior AI'), 'half a thought');
+      await user.click(sideTab('Coach'));
+      await user.click(sideTab('Junior'));
+      expect(screen.getByLabelText('Message the junior AI')).toHaveValue('half a thought');
+    });
+
+    it('moves between the side tabs with the arrow keys', async () => {
+      const { user } = await setupLearn();
+      sideTab('Guide').focus();
+      await user.keyboard('{ArrowRight}');
+      expect(sideTab('Junior')).toHaveAttribute('aria-selected', 'true');
+      expect(sideTab('Junior')).toHaveFocus();
+      await user.keyboard('{ArrowLeft}{ArrowLeft}');
+      expect(sideTab('Coach')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('opens the Coach tab from the Guide footer', async () => {
+      const { user } = await setupLearn();
+      await user.click(screen.getByRole('button', { name: 'Open the Coach tab' }));
+      expect(sideTab('Coach')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('still has the Task and Tests tabs below the workspace', async () => {
+      await setupLearn();
+      expect(screen.getByRole('tab', { name: 'Task' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('tab', { name: 'Tests' })).toBeInTheDocument();
+    });
+  });
+
+  describe('refreshing the guide', () => {
+    it('loads the learn state and the coach history once on mount', async () => {
+      const { callsTo } = await setupLearn();
+      expect(callsTo('GET', LEARN)).toHaveLength(1);
+      expect(callsTo('GET', COACH)).toHaveLength(1);
+      expect(screen.getByText('Open the code')).toBeInTheDocument();
+    });
+
+    it('refreshes after a test run finishes', async () => {
+      const { user, learnReads, routes: table } = await setupLearn();
+      table[`GET ${LEARN}`] = { body: makeLearnState({ playbook: makePlaybook(3) }) };
+      await user.click(barRunButton());
+      expect(await screen.findByRole('heading', { name: 'Playbook 3 / 9' })).toBeInTheDocument();
+      expect(learnReads()).toBe(1);
+    });
+
+    it('refreshes after a junior reply arrives', async () => {
+      const { user, learnReads, routes: table } = await setupLearn();
+      table[`GET ${LEARN}`] = { body: makeLearnState({ playbook: makePlaybook(4) }) };
+      await user.click(sideTab('Junior'));
+      await user.type(screen.getByLabelText('Message the junior AI'), 'Why does GET /tasks/1 404?');
+      await user.click(screen.getByRole('button', { name: 'Send' }));
+      // The Guide tab is hidden while the candidate is on the Junior tab, but it is kept up to date.
+      expect(await screen.findByRole('heading', { name: 'Playbook 4 / 9', hidden: true })).toBeInTheDocument();
+      expect(learnReads()).toBe(1);
+    });
+
+    it('refreshes after an apply succeeds, but not after one that failed', async () => {
+      const { learnReads } = await setupLearn({ [`GET ${JUNIOR}`]: { body: [assistant] } });
+      act(() => fakeWorkspace.props!.onApplyDone({ requestId: 'r1', ok: false, reason: 'Open a file first' }));
+      await act(async () => {});
+      expect(learnReads()).toBe(0);
+
+      act(() => fakeWorkspace.props!.onApplyDone({ requestId: 'r2', ok: true, path: 'src/app.js', line: 1, column: 1 }));
+      await waitFor(() => expect(learnReads()).toBe(1));
+    });
+
+    it('refreshes after a note is added, once the note has reached the server', async () => {
+      const { user, learnReads, calls } = await setupLearn();
+      await user.type(screen.getByLabelText('Think-aloud notes'), 'plan: read the tests');
+      await user.click(screen.getByRole('button', { name: 'Add note' }));
+      await waitFor(() => expect(learnReads()).toBe(1));
+      // (Earlier tests' event queues can still be delivering into this test's fetch mock, so pick our note out.)
+      const noteSent = (call: (typeof calls)[number]) =>
+        call.path === `${BASE}/events` &&
+        (call.body as { events: ClientEvent[] }).events.some((e) => e.type === 'note' && e.text === 'plan: read the tests');
+      const sentAt = calls.findIndex(noteSent);
+      expect(sentAt).toBeGreaterThan(-1);
+      expect(sentAt).toBeLessThan(calls.map((c) => c.path).lastIndexOf(LEARN));
+    });
+
+    it("shows Couldn't refresh the guide and keeps the last state when a refresh fails", async () => {
+      const { user, routes: table } = await setupLearn();
+      table[`GET ${LEARN}`] = { status: 500, body: { error: 'Server down' } };
+      await user.click(barRunButton());
+      expect(await screen.findByText("Couldn't refresh the guide")).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Playbook 2 / 9' })).toBeInTheDocument();
+    });
+  });
+
+  describe('hints', () => {
+    it('opens a scenario hint from the Guide and shows it from the response state', async () => {
+      const opened = makeLearnState({
+        playbook: makePlaybook(2),
+        scenarioBugs: [makeScenarioBug({ hints: [{ level: 1, text: HINT_TEXTS[1] }] }), makeScenarioBug({ bugId: 'b2', number: 2 })],
+      });
+      const { user, callsTo } = await setupLearn({
+        [`GET ${LEARN}`]: { body: makeLearnState({ playbook: makePlaybook(2) }) },
+        [`POST ${LEARN}/hints`]: { body: { hint: { level: 1, text: HINT_TEXTS[1] }, state: opened } },
+      });
+      const bug1 = screen.getAllByRole('listitem').find((li) => li.textContent?.includes('Bug 1'))!;
+      await user.click(within(bug1).getByRole('button', { name: 'Show a nudge' }));
+      expect(await screen.findByText(HINT_TEXTS[1])).toBeInTheDocument();
+      expect(callsTo('POST', `${LEARN}/hints`)[0]?.body).toEqual({ target: 'scenario', bugId: 'missing-guard' } satisfies OpenHintRequest);
+    });
+
+    it('shows a planted-bug badge on the junior answer and opens its hints', async () => {
+      const marked: JuniorMessageView = {
+        ...assistant,
+        text: 'Here:\n\n```js\nline one\nline two\n```',
+        codeBlocks: [{ index: 0, lang: 'js', code: 'line one\nline two' }],
+        planted: { flawId: 'f-1', blockIndex: 0 },
+      };
+      const ladder: HintView[] = [
+        { level: 1, text: 'A comparison is off.' },
+        { level: 2, text: 'Second line.', line: 2 },
+      ];
+      const withHints = (n: number) =>
+        makeLearnState({ playbook: makePlaybook(2), plantedBugs: [makePlantedBug({ hints: ladder.slice(0, n) })] });
+      const { user, callsTo } = await setupLearn({
+        [`GET ${JUNIOR}`]: { body: [marked] },
+        [`GET ${LEARN}`]: { body: withHints(0) },
+        [`POST ${LEARN}/hints`]: { body: { hint: { level: 1, text: 'A comparison is off.' }, state: withHints(1) } },
+      });
+      await user.click(sideTab('Junior'));
+      expect(screen.getByText('⚠ This answer contains a planted bug. Find it before you apply.')).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'What kind of bug?' }));
+      expect(await screen.findByText('A comparison is off.')).toBeInTheDocument();
+      expect(callsTo('POST', `${LEARN}/hints`)[0]?.body).toEqual({ target: 'planted', bugId: 'f-1' });
+      expect(screen.getByRole('button', { name: 'Which line?' })).toBeEnabled();
+    });
+
+    it('shows the caught state from the learn state', async () => {
+      const marked: JuniorMessageView = { ...assistant, planted: { flawId: 'f-1', blockIndex: 0 } };
+      await setupLearn({
+        [`GET ${JUNIOR}`]: { body: [marked] },
+        [`GET ${LEARN}`]: {
+          body: makeLearnState({ playbook: makePlaybook(2), plantedBugs: [makePlantedBug({ status: 'caught' })] }),
+        },
+      });
+      await screen.findByText('✓ You caught the planted bug.');
+    });
+
+    it('shows no badge for an answer that carries no planted marker', async () => {
+      const { user } = await setupLearn({ [`GET ${JUNIOR}`]: { body: [assistant] } });
+      await user.click(sideTab('Junior'));
+      expect(screen.queryByText(/This answer contains a planted bug/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'What kind of bug?' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('coach', () => {
+    it('lists the earlier questions and answers while the session is active', async () => {
+      const earlier: JuniorMessageView[] = [
+        { messageId: 'cu0', role: 'user', at: '2026-10-10T09:01:00.000Z', text: 'Where do I start?' },
+        coachReply,
+      ];
+      const { user, coachReads } = await setupLearn({ [`GET ${COACH}`]: { body: earlier } });
+      await user.click(sideTab('Coach'));
+      expect(coachReads()).toBe(0); // already loaded on mount
+      expect(await screen.findByText('Where do I start?')).toBeVisible();
+      expect(screen.getByText('Start by running the tests.')).toBeVisible();
+      expect(screen.getByText('fake-coach')).toBeInTheDocument();
+    });
+
+    it('offers the in-session suggestions and sends one', async () => {
+      const { user, callsTo } = await setupLearn();
+      await user.click(sideTab('Coach'));
+      const list = await screen.findByRole('list', { name: 'Example questions' });
+      expect(within(list).getAllByRole('button').map((b) => b.textContent)).toEqual([
+        'What should I do next?',
+        'Explain the failing test in plain words.',
+        'What does this error mean?',
+      ]);
+
+      await user.click(within(list).getByRole('button', { name: 'What should I do next?' }));
+      expect(await screen.findByText('Start by running the tests.')).toBeInTheDocument();
+      expect(callsTo('POST', COACH)[0]?.body).toEqual({ text: 'What should I do next?' });
+      expect(screen.getByText('What should I do next?', { selector: 'p' })).toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: 'Example questions' })).not.toBeInTheDocument();
+    });
+
+    it('sends a typed question', async () => {
+      const { user, callsTo } = await setupLearn();
+      await user.click(sideTab('Coach'));
+      await user.type(await screen.findByRole('textbox', { name: 'Ask the coach' }), 'Is my plan okay?');
+      await user.click(within(screen.getByRole('region', { name: 'Coach chat' })).getByRole('button', { name: 'Send' }));
+      expect(await screen.findByText('Start by running the tests.')).toBeInTheDocument();
+      expect(callsTo('POST', COACH)[0]?.body).toEqual({ text: 'Is my plan okay?' });
+    });
+
+    it('toasts the server message when a question fails', async () => {
+      const { user } = await setupLearn({ [`POST ${COACH}`]: { status: 429, body: { error: 'Question limit reached' } } });
+      await user.click(sideTab('Coach'));
+      await user.click(await screen.findByRole('button', { name: 'What should I do next?' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Question limit reached');
+    });
+
+    it('says so when the coach chat cannot load, and Retry loads it', async () => {
+      const { user, routes: table } = await setupLearn({ [`GET ${COACH}`]: { status: 500, body: { error: 'Coach store unreadable' } } });
+      await user.click(sideTab('Coach'));
+      expect(await screen.findByText(/Couldn't load the coach chat: Coach store unreadable/)).toBeInTheDocument();
+      table[`GET ${COACH}`] = { body: [] };
+      await user.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(await screen.findByRole('textbox', { name: 'Ask the coach' })).toBeInTheDocument();
+    });
   });
 });

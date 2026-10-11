@@ -9,10 +9,11 @@ import type {
   SendJuniorMessageResponse,
   TestRunResult,
 } from '@lp/shared';
-import { loadCoachSystemPrompt } from '../../src/coach/prompts';
+import { loadCoachLiveSystemPrompt, loadCoachSystemPrompt } from '../../src/coach/prompts';
 import { explainFlaw } from '../../src/practice/flawExplain';
 import { FakeProvider, ProviderError } from '../../src/providers';
 import { assertToyInstalled, createSession, makeApp, rawEvents, REPLY, removeTmpDirs, toyFile, type TestApp } from './helpers';
+import { addLearningToy, LEARN_HINTS, openHintOk } from './learnHelpers';
 
 beforeAll(assertToyInstalled);
 afterAll(removeTmpDirs);
@@ -294,5 +295,175 @@ describe('coach guards', () => {
     expect((next.body as SendCoachMessageResponse).prompt.messageId).toBe('c2');
     expect((next.body as SendCoachMessageResponse).response.messageId).toBe('k2');
     expect(coachCalls(test)[1]?.messages).toEqual([{ role: 'user', content: 'Second?' }]);
+  });
+});
+
+describe('in a Learn session: the in-session coach (D35)', () => {
+  async function learnCoachApp(): Promise<{ test: TestApp; id: string }> {
+    const test = await coachApp();
+    await addLearningToy(test.dataDir);
+    const id = (await createSession(test.app, { scenarioId: 'toy-learn' })).summary.sessionId;
+    return { test, id };
+  }
+
+  const at = () => new Date().toISOString();
+  async function postEvents(test: TestApp, id: string, events: object[]): Promise<void> {
+    const res = await request(test.app).post(`/api/sessions/${id}/events`).send({ events });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+  }
+
+  const lastMessage = (call: CompletionRequest | undefined) => call?.messages.at(-1)?.content ?? '';
+
+  it('answers while active with the live request: live prompt, task as the junior sees it, cache system, sections then the question', async () => {
+    const { test, id } = await learnCoachApp();
+    const { app } = test;
+    await postEvents(test, id, [
+      { type: 'file_open', path: 'README.md', at: at() },
+      { type: 'file_open', path: 'src/app.js', at: at() },
+      { type: 'file_open', path: 'README.md', at: at() },
+      { type: 'note', text: 'Plan: start with the POST status.', at: at() },
+    ]);
+    await openHintOk(app, id, 'scenario', 'bug-1');
+
+    const listed = await request(app).get(`/api/coach/${id}/messages`);
+    expect(listed.status).toBe(200);
+    expect(listed.body).toEqual([]);
+
+    const first = await ask(test, id, 'Where should I start?');
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    expect((first.body as SendCoachMessageResponse).prompt).toMatchObject({ messageId: 'c1', text: 'Where should I start?' });
+    expect((first.body as SendCoachMessageResponse).response).toMatchObject({ messageId: 'k1', text: 'Coach answer 1', model: COACH_MODEL });
+
+    const [call] = coachCalls(test);
+    if (!call) throw new Error('expected a coach call');
+    expect(call).toMatchObject({ purpose: 'coach', model: COACH_MODEL, cache: 'system', maxTokens: 4096 });
+    expect(call.system).toBe(loadCoachLiveSystemPrompt());
+    expect(call.systemContext).toBe(`<task>\n${(await toyFile('starter/README.md')).trimEnd()}\n</task>`);
+    expect(call.messages).toHaveLength(1);
+    const content = lastMessage(call);
+    const tags = ['playbook', 'hints_opened', 'log', 'changed_files', 'open_files'];
+    const positions = tags.map((tag) => content.indexOf(`<${tag}>\n`));
+    expect(positions.every((p) => p >= 0), JSON.stringify(positions)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    expect(content.endsWith('</open_files>\n\nWhere should I start?')).toBe(true);
+    expect(content).toContain('[x] Open the code\n[ ] Run the tests first\n[x] Write a plan note\n');
+    expect(content).toContain(`Bug 1 (rest-contracts)\n  Hint 1: ${LEARN_HINTS.bugs[0]?.hints[0]}\nBug 2 (types-coercion)\n  no hints opened\n`);
+    expect(content).toMatch(/\n#\d+ \d\d:\d\d hint_open opened hint 1 for scenario bug bug-1\n/);
+    expect(content).toContain('<changed_files>\nno changes\n</changed_files>');
+    expect(content).toContain('#1 00:00 session_start scenario=toy-learn profile=amazon-oa mode=learn (no time limit) unreliable=on\n');
+    const readme = (await toyFile('starter/README.md')).trimEnd();
+    const appJs = (await toyFile('starter/src/app.js')).trimEnd();
+    expect(content).toContain(`<open_files>\n<file path="README.md">\n${readme}\n</file>\n\n<file path="src/app.js">\n${appJs}\n</file>\n</open_files>`);
+
+    // The junior gets the same systemContext, so the two share one cacheable task block.
+    const junior = await request(app).post(`/api/junior/${id}/messages`).send({ text: 'Hi', contextFiles: [] });
+    expect(junior.status).toBe(200);
+    expect(test.provider.calls.find((c) => c.purpose === 'junior')?.systemContext).toBe(call.systemContext);
+    // Nothing went to events.jsonl.
+    expect(await rawEvents(test, id)).not.toContain('Where should I start?');
+  });
+
+  it('continues the same history after the session ends, with the post-session request', async () => {
+    const { test, id } = await learnCoachApp();
+    expect((await ask(test, id, 'During?')).status).toBe(200);
+    expect((await request(test.app).post(`/api/sessions/${id}/end`).send({ reason: 'abandoned' })).status).toBe(200);
+    const after = await ask(test, id, 'After?');
+    expect(after.status, JSON.stringify(after.body)).toBe(200);
+    expect((after.body as SendCoachMessageResponse).prompt.messageId).toBe('c2');
+    const second = coachCalls(test)[1];
+    expect(second?.cache).toBe('conversation');
+    expect(second?.system.startsWith(`${loadCoachSystemPrompt()}\n\n<task>\n`)).toBe(true);
+    expect(second?.messages).toEqual([
+      { role: 'user', content: 'During?' },
+      { role: 'assistant', content: 'Coach answer 1' },
+      { role: 'user', content: 'After?' },
+    ]);
+    expect(((await request(test.app).get(`/api/coach/${id}/messages`)).body as JuniorMessageView[]).map((m) => m.messageId)).toEqual([
+      'c1',
+      'k1',
+      'c2',
+      'k2',
+    ]);
+  });
+
+  it('counts in-session and post-session questions against the same 40-question cap', async () => {
+    const { test, id } = await learnCoachApp();
+    for (let i = 1; i <= 39; i += 1) expect((await ask(test, id, `Q${i}`)).status, `question ${i}`).toBe(200);
+    expect((await request(test.app).post(`/api/sessions/${id}/end`).send({ reason: 'abandoned' })).status).toBe(200);
+    expect((await ask(test, id, 'Q40')).status).toBe(200);
+    const limited = await ask(test, id, 'Q41');
+    expect(limited.status).toBe(429);
+    expect(limited.body).toEqual({ error: 'Question limit reached (40 per session)' });
+  });
+
+  it('keeps the boundary: no notes, reference, hidden tests, unopened hints or planted original line before level 3', async () => {
+    const { test, id } = await learnCoachApp();
+    const { app, services, dataDir } = test;
+    const scenarioDir = path.join(dataDir, 'scenarios', 'toy-learn');
+    const read = (rel: string) => fs.readFile(path.join(scenarioDir, rel), 'utf8');
+
+    // The candidate opens every file (and the log carries forged paths), asks the junior, applies its block.
+    await postEvents(test, id, [
+      ...['README.md', 'src/app.js', 'src/tasksRepository.js', 'tests/tasks.test.js', 'package.json'].map((p) => ({ type: 'file_open', path: p, at: at() })),
+      ...['../../../scenarios/toy-learn/notes.md', '../../../scenarios/toy-learn/hints.json', '../../../scenarios/toy-learn/reference/src/app.js'].map((p) => ({ type: 'file_open', path: p, at: at() })),
+    ]);
+    const sent = await request(app).post(`/api/junior/${id}/messages`).send({ text: 'How do I answer 201?', contextFiles: ['src/app.js'] });
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+    const [flaw] = await services.store.readFlaws(id);
+    if (!flaw) throw new Error('expected a planted flaw');
+    const block = (sent.body as SendJuniorMessageResponse).response.codeBlocks?.[0]?.code ?? '';
+    const starterApp = await toyFile('starter/src/app.js');
+    expect((await request(app).put(`/api/sessions/${id}/file`).send({ path: 'src/app.js', content: `${starterApp}\n${block}\n` })).status).toBe(200);
+    await postEvents(test, id, [{ type: 'apply', responseId: 'a1', blockIndex: 0, path: 'src/app.js', line: 24, column: 1, text: block, at: at() }]);
+    await openHintOk(app, id, 'scenario', 'bug-1');
+    await openHintOk(app, id, 'scenario', 'bug-1');
+    await openHintOk(app, id, 'planted', flaw.id);
+    await openHintOk(app, id, 'planted', flaw.id);
+
+    expect((await ask(test, id, 'What am I missing?')).status).toBe(200);
+    const request1 = JSON.stringify(coachCalls(test)[0]);
+
+    // What must never be there.
+    const notesLines = (await read('notes.md')).split('\n').map((l) => l.trim()).filter((l) => l !== '');
+    const starterLines = new Set(
+      [starterApp, await toyFile('starter/src/tasksRepository.js')].flatMap((f) => f.split('\n').map((l) => l.trim())),
+    );
+    const referenceOnly = [await read('reference/src/app.js'), await read('reference/src/tasksRepository.js')]
+      .flatMap((f) => f.split('\n').map((l) => l.trim()))
+      .filter((l) => l.length >= 8 && !starterLines.has(l));
+    const hidden = await read('hidden-tests/tests/tasks.hidden.test.js');
+    const hiddenOnly = hidden.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('test(') || l.startsWith('describe('));
+    const [bug1, bug2, bug3] = LEARN_HINTS.bugs;
+    const unopenedHints = [bug1?.hints[2], ...(bug2?.hints ?? []), ...(bug3?.hints ?? [])];
+    const absent: string[] = [
+      ...notesLines,
+      ...referenceOnly,
+      'title is required',
+      'tasks.hidden.test.js',
+      'tasks API (hidden)',
+      ...hiddenOnly,
+      ...(unopenedHints as string[]),
+      flaw.originalLine.trim(),
+      flaw.description,
+      'originalLine',
+    ];
+    expect(notesLines.length).toBeGreaterThan(3);
+    expect(referenceOnly.length).toBeGreaterThan(3);
+    expect(hiddenOnly.length).toBe(4);
+    expect(unopenedHints).toHaveLength(7);
+    for (const secret of absent) {
+      expect(request1, `leaked: ${JSON.stringify(secret)}`).not.toContain(JSON.stringify(secret).slice(1, -1));
+    }
+
+    // What should be there, so the check above is not vacuous.
+    for (const shown of [bug1?.hints[0], bug1?.hints[1], flaw.mutatedLine.trim(), (await toyFile('starter/tests/tasks.test.js')).split('\n')[0]]) {
+      expect(request1).toContain(JSON.stringify(shown).slice(1, -1));
+    }
+    expect(lastMessage(coachCalls(test)[0])).toContain('Planted bug in answer a1 block 0\n  Hint 1: ');
+
+    // Planted level 3 opened: now the original line may be sent.
+    await openHintOk(app, id, 'planted', flaw.id);
+    expect((await ask(test, id, 'And now?')).status).toBe(200);
+    expect(lastMessage(coachCalls(test)[1])).toContain(`  Hint 3: This line should be: ${flaw.originalLine.trim()}`);
   });
 });

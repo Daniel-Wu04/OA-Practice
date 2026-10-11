@@ -18,6 +18,8 @@ export function JuniorPanel({
   onSend,
   onApply,
   onCopy,
+  plantedBugs,
+  onOpenPlantedHint,
 }: JuniorPanelProps) {
   const [text, setText] = useState('');
   // Kept across sends: follow-up questions usually concern the same files.
@@ -96,7 +98,14 @@ export function JuniorPanel({
               className={`${styles.message} ${styles.assistant}`}
               aria-label="Junior AI"
             >
-              <AssistantMessage message={message} showApply={showApply && !locked} onApply={onApply} onCopy={onCopy} />
+              <AssistantMessage
+                message={message}
+                showApply={showApply && !locked}
+                onApply={onApply}
+                onCopy={onCopy}
+                plantedBugs={plantedBugs}
+                onOpenPlantedHint={onOpenPlantedHint}
+              />
             </article>
           ),
         )}

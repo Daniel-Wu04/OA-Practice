@@ -6,6 +6,7 @@ import {
   endSession,
   eventsUrl,
   getFile,
+  getLearnState,
   getReport,
   getSession,
   getStarterFile,
@@ -14,6 +15,7 @@ import {
   listJuniorMessages,
   listScenarios,
   listSessions,
+  openHint,
   runTests,
   saveFile,
   sendCoachMessage,
@@ -162,6 +164,33 @@ describe('coach routes', () => {
       name: 'ApiError',
       status: 429,
       message: 'Question limit reached',
+    });
+  });
+});
+
+describe('learn routes', () => {
+  it('GETs the learn state with an encoded id', async () => {
+    const state = { playbook: [], scenarioBugs: [], plantedBugs: [] };
+    const { fetchMock } = mockFetch({ 'GET /api/learn/a%20b': { body: state } });
+    await expect(getLearnState('a b')).resolves.toEqual(state);
+    expect(lastInit(fetchMock)).toEqual({ url: '/api/learn/a%20b', init: { method: 'GET' } });
+  });
+
+  it('POSTs the hint request as the body and returns the hint and the new state', async () => {
+    const reply = { hint: { level: 1, text: 'Look again.' }, state: { playbook: [], scenarioBugs: [], plantedBugs: [] } };
+    const { calls } = mockFetch({ 'POST /api/learn/a%20b/hints': { body: reply } });
+    await expect(openHint('a b', { target: 'planted', bugId: 'f-1' })).resolves.toEqual(reply);
+    expect(calls.map((c) => [c.method, c.path, c.body])).toEqual([
+      ['POST', '/api/learn/a%20b/hints', { target: 'planted', bugId: 'f-1' }],
+    ]);
+  });
+
+  it('rejects with the server message and status on a 409', async () => {
+    mockFetch({ 'POST /api/learn/s1/hints': { status: 409, body: { error: 'All hint levels are open' } } });
+    await expect(openHint('s1', { target: 'scenario', bugId: 'x' })).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 409,
+      message: 'All hint levels are open',
     });
   });
 });

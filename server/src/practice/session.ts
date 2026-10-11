@@ -5,6 +5,7 @@ import {
   type ScenarioManifest,
   type SessionEvent,
   type SessionEventOf,
+  type SessionMode,
   type SessionSummary,
   type TestRunPayload,
   type TestRunResult,
@@ -15,6 +16,11 @@ import type { PracticeServices } from './services';
 
 export function workspaceDir(services: PracticeServices, sessionId: string): string {
   return path.join(services.store.dir(sessionId), SESSION_LAYOUT.workspace);
+}
+
+/** The session's mode (PLAN.md D30). Summaries written before Learn mode carry none: they are `test`. */
+export function sessionMode(summary: Pick<SessionSummary, 'settings'>): SessionMode {
+  return summary.settings.mode ?? 'test';
 }
 
 /** 404 for an unknown session; 409 unless it is active and not in the middle of ending. */

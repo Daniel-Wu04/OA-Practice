@@ -51,6 +51,23 @@ describe('create', () => {
     });
   });
 
+  it('omits deadlineAt for an untimed (Learn) session, and still logs the time limit', async () => {
+    const summary = await store().create({
+      scenarioId: 'toy',
+      scenarioTitle: 'Toy scenario',
+      profile: 'amazon-oa',
+      timeLimitMinutes: 60,
+      firstStageId: 'main',
+      settings: { ...DEFAULT_SESSION_SETTINGS, mode: 'learn', unreliable: true, flawRate: 0.5 },
+      now: START,
+      timed: false,
+    });
+    expect(summary).not.toHaveProperty('deadlineAt');
+    expect(await store().readSummary(summary.sessionId)).toEqual(summary);
+    const [start] = await store().readEvents(summary.sessionId);
+    expect(start).toMatchObject({ type: 'session_start', timeLimitMinutes: 60 });
+  });
+
   it('writes event fields in the order v, seq, t, at, type, payload', async () => {
     const { sessionId } = await createOne(store());
     const [first] = await lines(sessionId);

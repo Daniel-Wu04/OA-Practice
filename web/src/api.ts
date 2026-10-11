@@ -10,8 +10,11 @@ import type {
   GradeResponse,
   ListCoachMessagesResponse,
   ListJuniorMessagesResponse,
+  LearnStateResponse,
   ListScenariosResponse,
   ListSessionsResponse,
+  OpenHintRequest,
+  OpenHintResponse,
   ReportResponse,
   RunTestsResponse,
   SaveFileRequest,
@@ -156,4 +159,14 @@ export async function submitExplain(sessionId: string, answers: SubmitExplainReq
 /** Grading calls the model and can take a few minutes; the server answers 409, 501, 502 or 503 on problems. */
 export function gradeSession(sessionId: string): Promise<GradeResponse> {
   return request('POST', `/api/grader/${enc(sessionId)}/grade`);
+}
+
+/** Learn sessions only: 409 for any other session. */
+export function getLearnState(sessionId: string): Promise<LearnStateResponse> {
+  return request('GET', `/api/learn/${enc(sessionId)}`);
+}
+
+/** Opens the next hint level for one bug. 404 unknown bug; 409 not Learn, not active, or all levels already open. */
+export function openHint(sessionId: string, body: OpenHintRequest): Promise<OpenHintResponse> {
+  return request('POST', `/api/learn/${enc(sessionId)}/hints`, body);
 }

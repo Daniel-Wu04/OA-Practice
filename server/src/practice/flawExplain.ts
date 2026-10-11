@@ -60,7 +60,8 @@ export function comparisonSwap(originalLine: string, mutatedLine: string): { fro
   return { from, to };
 }
 
-function whatChanged(flaw: InjectedFlaw): string {
+/** The "what changed" part of `explainFlaw`, without the outcome sentence (also Learn's planted-bug hint 1). */
+export function whatChanged(flaw: InjectedFlaw): string {
   if (flaw.operator !== 'flip-comparison') return WHAT_CHANGED[flaw.operator];
   const swap = comparisonSwap(flaw.originalLine, flaw.mutatedLine);
   const first = swap === null ? GENERIC_COMPARISON : `The AI swapped a comparison (\`${swap.from}\` became \`${swap.to}\`).`;

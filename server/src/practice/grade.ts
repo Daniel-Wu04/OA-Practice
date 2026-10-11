@@ -7,6 +7,7 @@ import { exclusive, gradeKey } from './inflight';
 import { buildMetricsInput } from './metricsInput';
 import { loadScenarioById, readNotes } from './scenario';
 import type { PracticeServices } from './services';
+import { sessionMode } from './session';
 
 const GRADE_TIMEOUT_MS = 240_000;
 
@@ -43,12 +44,15 @@ async function buildGraderInput(services: PracticeServices, summary: SessionSumm
 
 /**
  * One grading call for an ended session; the report is saved and the session marked graded.
- * 409 while active, once graded, or while another grading runs; 501 on the fake provider.
+ * 409 for Learn sessions (D36) and sessions left with Leave session (D37), while active, once graded, or while
+ * another grading runs; 501 on the fake provider.
  */
 export function gradeEndedSession(services: PracticeServices, sessionId: string): Promise<GradeResponse> {
   return exclusive(services, gradeKey(sessionId), 'Grading is already in progress', async () => {
     const summary = await services.store.readSummary(sessionId);
+    if (sessionMode(summary) === 'learn') throw conflict("Learn sessions aren't graded.");
     if (summary.status === 'active') throw conflict('Grading is available once the session has ended');
+    if (summary.endReason === 'abandoned') throw conflict("Sessions you left aren't graded.");
     if (services.provider.name === 'fake') {
       throw new PracticeError(501, 'Grading needs the API provider — set PRACTICE_PROVIDER=anthropic');
     }

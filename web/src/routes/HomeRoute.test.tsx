@@ -16,6 +16,17 @@ const scenario: ScenarioListItem = {
   kind: 'practice',
   valid: true,
 };
+const lesson: ScenarioListItem = {
+  id: 'guard-walk',
+  title: 'Guard walkthrough',
+  profile: 'amazon-oa',
+  summary: 'Find a missing guard with a coach beside you.',
+  timeLimitMinutes: 45,
+  stageCount: 1,
+  kind: 'learning',
+  topics: ['validation-guards'],
+  valid: true,
+};
 const active = makeSummary({ sessionId: 's-active', scenarioTitle: 'Live one', status: 'active' });
 const ended = makeSummary({ sessionId: 's-ended', scenarioTitle: 'Old one', status: 'ended' });
 const created = makeView({ summary: makeSummary({ sessionId: 's-new' }) });
@@ -59,6 +70,18 @@ describe('HomeRoute', () => {
     expect(callsTo('POST', '/api/sessions')[0]?.body).toEqual({ scenarioId: 'toy', settings: { unreliable: true } });
     expect(screen.getByRole('button', { name: 'Start Tasks API' })).toBeDisabled();
     reply.resolve({ status: 201, body: { session: created } });
+    await waitFor(() => expect(window.location.hash).toBe('#/session/s-new'));
+  });
+
+  it('lists a learning scenario under Learn and its button starts a learn-mode session', async () => {
+    const { callsTo } = setup({ 'GET /api/scenarios': { body: [lesson, scenario] } });
+    const user = userEvent.setup();
+    render(<HomeRoute />);
+    expect(await screen.findByRole('heading', { level: 2, name: 'Learn' })).toBeInTheDocument();
+    expect(screen.getByText('Validation & guards')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Learn Guard walkthrough' }));
+    expect(callsTo('POST', '/api/sessions')[0]?.body).toEqual({ scenarioId: 'guard-walk', settings: { mode: 'learn' } });
     await waitFor(() => expect(window.location.hash).toBe('#/session/s-new'));
   });
 

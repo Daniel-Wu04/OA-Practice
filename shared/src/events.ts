@@ -93,6 +93,15 @@ export interface TestRunPayload {
   durationMs: number;
 }
 
+/** Learn mode: the candidate opened the next hint level for a scenario bug or a planted bug (D32, D33). */
+export interface HintOpenPayload {
+  type: 'hint_open';
+  target: 'scenario' | 'planted';
+  /** A `hints.json` bug id, or a planted flaw id (`f-<n>`). */
+  bugId: string;
+  level: 1 | 2 | 3;
+}
+
 // ---- Client-emitted payloads ----
 
 export interface FileOpenPayload {
@@ -175,7 +184,8 @@ export type ServerEventPayload =
   | StageCompletePayload
   | AiPromptPayload
   | AiResponsePayload
-  | TestRunPayload;
+  | TestRunPayload
+  | HintOpenPayload;
 
 export type ClientEventPayload =
   | FileOpenPayload

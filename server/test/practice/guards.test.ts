@@ -267,7 +267,7 @@ describe('POST /api/sessions errors', () => {
     }
     const ok = await create({ juniorModel: 'm'.repeat(100), flawRate: 1 });
     expect(ok.status).toBe(201);
-    expect(ok.body.session.summary.settings).toEqual({ juniorModel: 'm'.repeat(100), unreliable: false, flawRate: 1 });
+    expect(ok.body.session.summary.settings).toEqual({ juniorModel: 'm'.repeat(100), unreliable: false, flawRate: 1, mode: 'test' });
   });
 });
 

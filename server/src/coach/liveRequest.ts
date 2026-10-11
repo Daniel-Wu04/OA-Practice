@@ -1,0 +1,113 @@
+import type { ChatMessage, CompletionRequest, HintView, LearnStateResponse, SessionEvent } from '@lp/shared';
+import { makeUnifiedDiff, renderEventLog } from '../grader/judge';
+import { sortEvents } from '../grader/metrics/sessionEvents';
+import { buildTaskContext, type JuniorRequestInput } from '../junior/request';
+import { loadCoachLiveSystemPrompt } from './prompts';
+
+/**
+ * Everything the in-session coach (Learn mode, D35) sees, plus the conversation so far. The boundary is by
+ * construction: there is no field for notes.md, the reference, hidden tests, unopened hint levels or flaw
+ * details beyond the opened planted-bug levels.
+ */
+export interface LiveCoachRequestInput {
+  model: string;
+  /** The task file, trailing newlines stripped (as the junior gets it). */
+  taskText: string;
+  /** The current stage; sent only when the scenario has more than one. */
+  stage?: JuniorRequestInput['stage'];
+  /** The live learn state: only opened hint levels are in it. */
+  learn: LearnStateResponse;
+  events: SessionEvent[];
+  starterFiles: Record<string, string>;
+  /** The workspace now. */
+  workspaceFiles: Record<string, string>;
+  /** Earlier answered coach turns, in order: question, answer, question, answer… */
+  history: ChatMessage[];
+  question: string;
+}
+
+const MAX_TOKENS = 4096;
+/** Total characters of opened-file content sent with one question. */
+export const OPEN_FILES_MAX_CHARS = 60_000;
+
+function section(tag: string, body: string): string {
+  return `<${tag}>\n${body}\n</${tag}>`;
+}
+
+const stripTrailingNewlines = (text: string) => text.replace(/[\r\n]+$/, '');
+
+function playbookLines(learn: LearnStateResponse): string {
+  return learn.playbook.map((step) => `[${step.done ? 'x' : ' '}] ${step.title}`).join('\n');
+}
+
+function hintLines(hints: HintView[]): string[] {
+  if (hints.length === 0) return ['  no hints opened'];
+  return hints.map((hint) => `  Hint ${hint.level}: ${hint.text}`);
+}
+
+function hintsOpened(learn: LearnStateResponse): string {
+  const lines = [
+    ...learn.scenarioBugs.flatMap((bug) => [`Bug ${bug.number} (${bug.topic})`, ...hintLines(bug.hints)]),
+    ...learn.plantedBugs.flatMap((bug) => [`Planted bug in answer ${bug.messageId} block ${bug.blockIndex}`, ...hintLines(bug.hints)]),
+  ];
+  return lines.length === 0 ? 'none' : lines.join('\n');
+}
+
+/**
+ * Every workspace file the candidate opened (`file_open`), in first-open order, with its current content.
+ * Only paths that exist in the workspace listing are sent, so a logged path can never reach outside it.
+ * Contents total at most OPEN_FILES_MAX_CHARS: the file that crosses the cap is cut, and the rest are left out.
+ */
+export function openFilesSection(events: readonly SessionEvent[], workspaceFiles: Record<string, string>): string {
+  const order: string[] = [];
+  for (const event of sortEvents(events)) {
+    if (event.type !== 'file_open' || order.includes(event.path)) continue;
+    if (Object.hasOwn(workspaceFiles, event.path)) order.push(event.path);
+  }
+  if (order.length === 0) return 'none';
+
+  let room = OPEN_FILES_MAX_CHARS;
+  const blocks: string[] = [];
+  for (const [i, path] of order.entries()) {
+    const content = stripTrailingNewlines(workspaceFiles[path] ?? '');
+    if (content.length <= room) {
+      blocks.push(`<file path="${path}">\n${content}\n</file>`);
+      room -= content.length;
+      continue;
+    }
+    const left = order.length - i - 1;
+    const note = `[truncated: opened files are capped at ${OPEN_FILES_MAX_CHARS} characters${
+      left > 0 ? `; ${left} more opened file${left === 1 ? '' : 's'} left out` : ''
+    }]`;
+    blocks.push(`<file path="${path}" truncated="true">\n${content.slice(0, room)}\n…${note}\n</file>`);
+    break;
+  }
+  return blocks.join('\n\n');
+}
+
+/**
+ * The in-session coach request (Learn mode, while the session is active). The task and stage go in
+ * `systemContext` exactly as the junior gets them, so `system` caching reuses them across questions; the
+ * live material changes with every question, so it goes in the last message, before the question.
+ */
+export function buildLiveCoachRequest(input: LiveCoachRequestInput): CompletionRequest {
+  const diff = makeUnifiedDiff(input.starterFiles, input.workspaceFiles);
+  const content = [
+    section('playbook', playbookLines(input.learn)),
+    section('hints_opened', hintsOpened(input.learn)),
+    section('log', renderEventLog(input.events)),
+    section('changed_files', diff.trim() === '' ? 'no changes' : diff.trimEnd()),
+    section('open_files', openFilesSection(input.events, input.workspaceFiles)),
+    input.question,
+  ].join('\n\n');
+
+  return {
+    purpose: 'coach',
+    model: input.model,
+    system: loadCoachLiveSystemPrompt(),
+    systemContext: buildTaskContext(input.taskText, input.stage),
+    messages: [...input.history, { role: 'user', content }],
+    cache: 'system',
+    maxTokens: MAX_TOKENS,
+  };
+}

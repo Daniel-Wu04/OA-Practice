@@ -55,6 +55,8 @@ function outcomeFor(scenario: LoadedScenario, final: TestRunResult, events: Sess
 
 /**
  * Final run, outcome, session_end, metrics and flaw outcomes, then the summary is marked ended.
+ * Leaving (`abandoned`, D37) skips the final run, so there is no outcome; metrics and flaw outcomes still
+ * come from the workspace as it was left.
  * Idempotent: an ended session returns its stored summary; concurrent calls share one run.
  */
 export function endSession(services: PracticeServices, sessionId: string, body: unknown): Promise<EndSessionResponse> {
@@ -70,11 +72,14 @@ export function endSession(services: PracticeServices, sessionId: string, body: 
 
     await settled(services, testsKey(sessionId)); // let a visible run that already started log first
     await settled(services, juniorKey(sessionId)); // and an answer already being generated
-    const finalStartedAt = services.now();
-    const final = await finalRun(services, workspaceDir(services, sessionId), scenario);
-    const before = await store.readEvents(sessionId);
-    await store.appendServer(sessionId, testRunPayload(final, nextRunId(before), 'final'), finalStartedAt);
-    const outcome = outcomeFor(scenario, final, before);
+    let outcome: OutcomeScore | undefined;
+    if (reason !== 'abandoned') {
+      const finalStartedAt = services.now();
+      const final = await finalRun(services, workspaceDir(services, sessionId), scenario);
+      const before = await store.readEvents(sessionId);
+      await store.appendServer(sessionId, testRunPayload(final, nextRunId(before), 'final'), finalStartedAt);
+      outcome = outcomeFor(scenario, final, before);
+    }
 
     const endedAt = services.now();
     await store.appendServer(sessionId, { type: 'session_end', reason }, endedAt);
@@ -85,7 +90,7 @@ export function endSession(services: PracticeServices, sessionId: string, body: 
       status: 'ended',
       endedAt: endedAt.toISOString(),
       endReason: reason,
-      outcome,
+      ...(outcome === undefined ? {} : { outcome }),
       metrics: computeMetrics(input),
       flawOutcomes: computeFlawOutcomes(input),
     };

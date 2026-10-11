@@ -7,7 +7,9 @@ import { trimmedLineSet } from './text';
  * shipped: the trimmed mutated line is in some final file and not in that file's starter version.
  * caught: applied, but not shipped.
  */
-export function computeFlawOutcomes(input: MetricsInput): FlawOutcomeRecord[] {
+export function computeFlawOutcomes(
+  input: Pick<MetricsInput, 'events' | 'flaws' | 'starterFiles' | 'finalFiles'>,
+): FlawOutcomeRecord[] {
   const inserts = aiInserts(sortEvents(input.events));
 
   return input.flaws.map((flaw): FlawOutcomeRecord => {

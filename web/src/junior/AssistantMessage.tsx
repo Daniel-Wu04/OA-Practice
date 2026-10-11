@@ -1,9 +1,10 @@
 import Markdown from 'react-markdown';
 import type { Components } from 'react-markdown';
-import type { JuniorMessageView } from '@lp/shared';
+import type { CodeBlock, JuniorMessageView, PlantedBugView } from '@lp/shared';
 import type { AiBlockRef } from '../contracts';
 import { formatTokens, formatTokenUsage } from '../ui/usage';
 import { CodeCard } from './CodeCard';
+import type { PlantedInfo } from './CodeCard';
 import { splitFences } from './splitFences';
 import styles from './JuniorPanel.module.css';
 
@@ -17,6 +18,9 @@ interface AssistantMessageProps {
   showApply: boolean;
   onApply: (block: AiBlockRef) => void;
   onCopy: (block: AiBlockRef) => void;
+  /** Learn mode only. */
+  plantedBugs?: PlantedBugView[];
+  onOpenPlantedHint?: (flawId: string) => Promise<void>;
 }
 
 function usageLine(message: JuniorMessageView): string | null {
@@ -29,7 +33,23 @@ function usageLine(message: JuniorMessageView): string | null {
   return parts.filter((part) => part !== undefined && part !== '').join(' · ');
 }
 
-export function AssistantMessage({ message, showApply, onApply, onCopy }: AssistantMessageProps) {
+/** The planted-bug badge data for one block: only the block the message marks, with the state the server last sent. */
+function plantedFor(message: JuniorMessageView, block: CodeBlock, plantedBugs: PlantedBugView[] | undefined) {
+  const marker = message.planted;
+  if (!marker || marker.blockIndex !== block.index) return undefined;
+  const view = plantedBugs?.find((p) => p.messageId === message.messageId && p.blockIndex === block.index);
+  const info: PlantedInfo = { flawId: marker.flawId, hints: view?.hints ?? [], status: view?.status ?? 'pending' };
+  return info;
+}
+
+export function AssistantMessage({
+  message,
+  showApply,
+  onApply,
+  onCopy,
+  plantedBugs,
+  onOpenPlantedHint,
+}: AssistantMessageProps) {
   const codeBlocks = message.codeBlocks ?? [];
   const { segments, fenceCount } = splitFences(message.text);
 
@@ -43,6 +63,8 @@ export function AssistantMessage({ message, showApply, onApply, onCopy }: Assist
         showApply={showApply}
         onApply={onApply}
         onCopy={onCopy}
+        planted={plantedFor(message, block, plantedBugs)}
+        onOpenPlantedHint={onOpenPlantedHint}
       />
     ) : null;
   };

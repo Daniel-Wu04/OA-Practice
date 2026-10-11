@@ -18,6 +18,18 @@ export interface JuniorRequestInput {
 const DEFAULT_MAX_TOKENS = 4096;
 
 /**
+ * The task, then the current stage (only when the scenario has more than one): the junior's `systemContext`.
+ * The in-session coach (Learn mode) sends the same text, so both build it here.
+ */
+export function buildTaskContext(taskText: string, stage: JuniorRequestInput['stage']): string {
+  const stageBlocks =
+    stage !== undefined && stage.total > 1
+      ? [`<stage number="${stage.index + 1}" of="${stage.total}" title="${stage.title}">\n${stage.description}\n</stage>`]
+      : [];
+  return [`<task>\n${taskText}\n</task>`, ...stageBlocks].join('\n\n');
+}
+
+/**
  * The one place the junior model's payload is built. The task and the stage (multi-stage scenarios) go in
  * `systemContext`, which stays identical between questions so the `system` cache can reuse it; the last
  * message holds only the attached files, then the question.
@@ -31,13 +43,7 @@ export function buildJuniorRequest(input: JuniorRequestInput): CompletionRequest
     fileBlocks.push(`<file path="${file.path}">\n${file.content}\n</file>`);
   }
 
-  const { stage } = input;
-  const stageBlocks =
-    stage !== undefined && stage.total > 1
-      ? [`<stage number="${stage.index + 1}" of="${stage.total}" title="${stage.title}">\n${stage.description}\n</stage>`]
-      : [];
-
-  const systemContext = [`<task>\n${input.taskText}\n</task>`, ...stageBlocks].join('\n\n');
+  const systemContext = buildTaskContext(input.taskText, input.stage);
   const content = [...fileBlocks, input.userText].join('\n\n');
 
   return {

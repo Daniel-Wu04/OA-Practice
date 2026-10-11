@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import type { ProfileId, ScenarioListItem, SessionSummary } from '@lp/shared';
 import type { HomePageProps } from '../contracts';
+import { topicTitle } from '../learn/labels';
 import { cx } from './cx';
 import { formatDateTime, formatOutcome } from './format';
 import { STATUS_LABELS } from './labels';
@@ -43,6 +44,43 @@ function ScenarioCard({
   );
 }
 
+function LearnCard({
+  scenario,
+  starting,
+  onStart,
+}: {
+  scenario: ScenarioListItem;
+  starting: boolean;
+  onStart: () => void;
+}) {
+  return (
+    <li className={cx(styles.card, !scenario.valid && styles.invalid)} data-valid={scenario.valid}>
+      <div className={styles.cardHead}>
+        <h3 className={styles.cardTitle}>{scenario.title}</h3>
+      </div>
+      <p className={styles.summary}>{scenario.summary}</p>
+      {scenario.topics && scenario.topics.length > 0 && (
+        <ul className={styles.topics} aria-label="Topics">
+          {scenario.topics.map((topic) => (
+            <li key={topic} className={styles.topic}>
+              {topicTitle(topic)}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className={styles.cardFoot}>
+        {scenario.valid ? (
+          <button type="button" aria-label={`Learn ${scenario.title}`} disabled={starting} onClick={onStart}>
+            Learn
+          </button>
+        ) : (
+          <span className={styles.problem}>Unavailable: {scenario.problem ?? 'invalid scenario'}</span>
+        )}
+      </div>
+    </li>
+  );
+}
+
 function RecentSessionRow({ session, onOpen }: { session: SessionSummary; onOpen: () => void }) {
   return (
     <li>
@@ -59,12 +97,34 @@ function RecentSessionRow({ session, onOpen }: { session: SessionSummary; onOpen
 
 export function HomePage({ scenarios, sessions, starting, onStart, onOpenSession }: HomePageProps) {
   const [unreliable, setUnreliable] = useState(false);
+  const learnId = useId();
   const scenariosId = useId();
   const recentId = useId();
   const recent = sessions.slice(0, RECENT_LIMIT);
+  const learning = scenarios.filter((scenario) => scenario.kind === 'learning');
+  const practice = scenarios.filter((scenario) => scenario.kind !== 'learning');
 
   return (
     <div className={styles.page}>
+      {learning.length > 0 && (
+        <section aria-labelledby={learnId}>
+          <h2 id={learnId}>Learn</h2>
+          <p className={styles.sectionNote}>
+            Guided sessions: a step-by-step playbook, hints and a coach beside you. No timer, no score.
+          </p>
+          <ul className={styles.cards}>
+            {learning.map((scenario) => (
+              <LearnCard
+                key={scenario.id}
+                scenario={scenario}
+                starting={starting}
+                onStart={() => onStart(scenario.id, { mode: 'learn' })}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section aria-labelledby={scenariosId}>
         <h2 id={scenariosId}>Scenarios</h2>
         <fieldset className={styles.options}>
@@ -74,11 +134,11 @@ export function HomePage({ scenarios, sessions, starting, onStart, onOpenSession
             Unreliable junior (plants subtle bugs in some answers)
           </label>
         </fieldset>
-        {scenarios.length === 0 ? (
+        {practice.length === 0 ? (
           <p className={styles.empty}>No scenarios found.</p>
         ) : (
           <ul className={styles.cards}>
-            {scenarios.map((scenario) => (
+            {practice.map((scenario) => (
               <ScenarioCard
                 key={scenario.id}
                 scenario={scenario}

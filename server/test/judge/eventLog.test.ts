@@ -133,6 +133,34 @@ describe('renderEventLog (synthetic events)', () => {
     expect(lines.join('\n')).not.toContain('final 2 passed');
   });
 
+  it('renders a Learn session_start with no time limit; other modes keep theirs', () => {
+    const start = (mode?: 'learn' | 'test') => ({
+      type: 'session_start' as const,
+      scenarioId: 'toy-learn',
+      profile: 'amazon-oa' as const,
+      timeLimitMinutes: 60,
+      settings: { juniorModel: 'm', unreliable: true, flawRate: 0.5, ...(mode ? { mode } : {}) },
+    });
+    const lines = renderEventLog([ev(1, 0, start('learn')), ev(2, 1000, start('test')), ev(3, 2000, start())]).split('\n');
+    expect(lines).toEqual([
+      '#1 00:00 session_start scenario=toy-learn profile=amazon-oa mode=learn (no time limit) unreliable=on',
+      '#2 00:01 session_start scenario=toy-learn profile=amazon-oa limit=60min unreliable=on',
+      '#3 00:02 session_start scenario=toy-learn profile=amazon-oa limit=60min unreliable=on',
+    ]);
+    expect(lines[0]).not.toContain('60');
+  });
+
+  it('renders hint_open with the level and the kind of bug', () => {
+    const lines = renderEventLog([
+      ev(1, 61_000, { type: 'hint_open', target: 'scenario', bugId: 'bug-2', level: 2 }),
+      ev(2, 62_000, { type: 'hint_open', target: 'planted', bugId: 'f-1', level: 1 }),
+    ]).split('\n');
+    expect(lines).toEqual([
+      '#1 01:01 hint_open opened hint 2 for scenario bug bug-2',
+      '#2 01:02 hint_open opened hint 1 for planted bug f-1',
+    ]);
+  });
+
   it('does not pad minutes beyond two digits, and floors seconds', () => {
     const lines = renderEventLog([
       ev(1, 100 * 60_000 + 5_999, { type: 'file_open', path: 'a.js' }),

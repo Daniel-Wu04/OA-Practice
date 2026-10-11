@@ -53,6 +53,29 @@ describe('CoachPanel header and empty state', () => {
     expect(props.onSend).toHaveBeenCalledExactlyOnceWith(EXAMPLES[1]);
   });
 
+  it('shows the given suggestions instead of the report ones, and sends them when clicked', async () => {
+    const suggestions = ['What should I do next?', 'What does this error mean?'];
+    const { props, user } = setup({ suggestions });
+    const list = screen.getByRole('list', { name: 'Example questions' });
+    expect(within(list).getAllByRole('button').map((b) => b.textContent)).toEqual(suggestions);
+    expect(screen.queryByText(EXAMPLES[0]!)).not.toBeInTheDocument();
+
+    await user.click(within(list).getByRole('button', { name: suggestions[0]! }));
+    expect(props.onSend).toHaveBeenCalledExactlyOnceWith(suggestions[0]);
+  });
+
+  it('shows no suggestion list when the suggestions are empty', () => {
+    setup({ suggestions: [] });
+    expect(screen.queryByRole('list', { name: 'Example questions' })).not.toBeInTheDocument();
+  });
+
+  it('renders the same content when embedded in a narrow column', () => {
+    setup({ embedded: true, messages: [asked, answered] });
+    expect(screen.getByRole('heading', { level: 2, name: 'Ask the coach' })).toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'Coach' })).toHaveTextContent('The guard was inverted.');
+    expect(input()).toBeEnabled();
+  });
+
   it('hides the examples once there are messages', () => {
     setup({ messages: [asked, answered] });
     expect(screen.queryByRole('list', { name: 'Example questions' })).not.toBeInTheDocument();

@@ -38,6 +38,13 @@ describe('appendClient validation', () => {
     expect(await lineCount(sessionId)).toBe(2);
   });
 
+  it('rejects hint_open: a server-only Learn event the client must not forge', async () => {
+    const { sessionId } = await createOne(store());
+    const forged = bad({ type: 'hint_open', target: 'scenario', bugId: 'bug-1', level: 3, at: AT });
+    await expect(store().appendClient(sessionId, [noteAt('fine'), forged])).rejects.toThrow(/events\[1\]\.type: unknown client event type/);
+    expect(await lineCount(sessionId)).toBe(2);
+  });
+
   it('rejects a missing, non-string or unparseable at', async () => {
     const { sessionId } = await createOne(store());
     for (const at of [undefined, 12345, 'yesterday', '2026-13-45T99:00:00Z', '']) {

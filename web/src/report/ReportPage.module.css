@@ -24,6 +24,37 @@
   color: var(--muted);
 }
 
+/* Learn debrief */
+.debriefHeading {
+  margin: 16px 0 8px;
+  font-size: 14px;
+}
+
+.debriefBugs {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.debriefBug {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: 4px;
+}
+
+.debriefBug[data-status='fixed'] {
+  border-left-color: var(--success);
+}
+
 /* Planted bugs */
 .flawList {
   list-style: none;

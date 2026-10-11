@@ -20,6 +20,16 @@ import {
 } from './sessionEvents';
 import { jaccard, lines, mentionsIdentifier, repoIdentifiers, trimmedLineSet, wordCount } from './text';
 
+/**
+ * The rule behind "prompts naming repo files or functions" (`promptIdentifierShare`): a prompt counts when its
+ * text names a starter file path or a name declared in the starter. Also ticks the Learn playbook's
+ * "Ask a scoped question" step.
+ */
+export function promptNamesRepo(starterFiles: Record<string, string>): (text: string) => boolean {
+  const ids = repoIdentifiers(starterFiles);
+  return (text) => mentionsIdentifier(text, ids);
+}
+
 const ratio = (numerator: number, denominator: number): number | null =>
   denominator === 0 ? null : numerator / denominator;
 
@@ -52,7 +62,7 @@ export function computeMetrics(input: MetricsInput): ComputedMetrics {
   // ---- Control over the AI ----
   const typedLines = edits.reduce((sum, edit) => sum + edit.added, 0);
   const insertedLines = inserts.reduce((sum, insert) => sum + lines(insert.text).length, 0);
-  const ids = repoIdentifiers(input.starterFiles);
+  const namesRepo = promptNamesRepo(input.starterFiles);
 
   // ---- Verification ----
   const testAfterApply = inserts.filter((insert, k) => {
@@ -104,7 +114,7 @@ export function computeMetrics(input: MetricsInput): ComputedMetrics {
     promptCount: prompts.length,
     repromptRuns: countRepromptRuns(events),
     manualEditShare: ratio(typedLines, typedLines + insertedLines),
-    promptIdentifierShare: ratio(prompts.filter((prompt) => mentionsIdentifier(prompt.text, ids)).length, prompts.length),
+    promptIdentifierShare: ratio(prompts.filter((prompt) => namesRepo(prompt.text)).length, prompts.length),
 
     testRunCount: visibleRuns.length,
     timeToFirstTestS: visibleRuns[0] ? seconds(visibleRuns[0].t - startT) : null,

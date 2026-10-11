@@ -113,6 +113,7 @@ export function ReportRoute({ sessionId }: { sessionId: string }) {
         onSubmitExplain={(answers) => void onSubmitExplain(answers)}
         revealedFlaws={report.revealedFlaws}
         answerKey={report.answerKey}
+        learn={report.learn}
       />
       {coach.state.status === 'ready' && (
         <CoachPanel

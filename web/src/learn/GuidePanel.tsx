@@ -1,0 +1,158 @@
+import { useId, useState } from 'react';
+import type { LearnStateResponse, OpenHintRequest, PlaybookStep, ScenarioBugView } from '@lp/shared';
+import { errorMessage } from '../api';
+import { HINT_LEVEL_LABELS, SCENARIO_HINT_BUTTONS, nextHintLevel, topicTitle } from './labels';
+import styles from './GuidePanel.module.css';
+
+const STATUS_LABELS: Record<ScenarioBugView['status'], string> = {
+  open: 'Open',
+  fixed: 'Fixed ✓',
+  'checked-at-submit': 'Checked when you submit',
+};
+
+/** The playbook as a checklist, in order: done steps ticked and muted. Shared by the Guide and the report's debrief. */
+export function PlaybookChecklist({ steps }: { steps: PlaybookStep[] }) {
+  return (
+    <ol className={styles.steps} aria-label="Playbook">
+      {steps.map((step) => (
+        <li key={step.id} className={step.done ? `${styles.step} ${styles.stepDone}` : styles.step} data-done={step.done}>
+          <span className={styles.mark} role="img" aria-label={step.done ? 'Done' : 'Not done'}>
+            {step.done ? '✓' : '○'}
+          </span>
+          <span className={styles.stepBody}>
+            <strong className={styles.stepTitle}>{step.title}</strong>
+            <span className={styles.stepDetail}>{step.detail}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function BugItem({
+  bug,
+  pending,
+  error,
+  onOpen,
+}: {
+  bug: ScenarioBugView;
+  pending: boolean;
+  error: string | undefined;
+  onOpen: () => void;
+}) {
+  const next = nextHintLevel(bug.hints);
+  return (
+    <li className={styles.bug} data-status={bug.status}>
+      <div className={styles.bugHead}>
+        <strong>{`Bug ${bug.number} · ${topicTitle(bug.topic)}`}</strong>
+        <span className={`${styles.chip} ${styles[`chip-${bug.status}`]}`}>{STATUS_LABELS[bug.status]}</span>
+      </div>
+      {bug.hints.length > 0 && (
+        <ol className={styles.hints} aria-label={`Hints for bug ${bug.number}`}>
+          {bug.hints.map((hint) => (
+            <li key={hint.level} className={styles.hint}>
+              <span className={styles.hintLevel}>{HINT_LEVEL_LABELS[hint.level]}</span>
+              <span className={styles.hintText}>{hint.text}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {next !== null && (
+        <button type="button" className={styles.hintButton} disabled={pending} onClick={onOpen}>
+          {SCENARIO_HINT_BUTTONS[next]}
+        </button>
+      )}
+      {error !== undefined && (
+        <p className={styles.hintError} role="alert">
+          {error}
+        </p>
+      )}
+    </li>
+  );
+}
+
+export interface GuidePanelProps {
+  /** Null until the first load succeeds. */
+  state: LearnStateResponse | null;
+  /** Set when the latest refresh failed; `state` keeps the last good copy. */
+  refreshError: string | null;
+  /** Opens the next level for a scenario bug; rejects with the server's message on failure. */
+  onOpenHint: (body: OpenHintRequest) => Promise<unknown>;
+  /** Switches to the Coach tab. */
+  onAskCoach: () => void;
+}
+
+/** The Learn mode Guide tab: the playbook, the scenario's bugs and their hint ladders. */
+export function GuidePanel({ state, refreshError, onOpenHint, onAskCoach }: GuidePanelProps) {
+  const [pendingBugId, setPendingBugId] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const playbookId = useId();
+  const bugsId = useId();
+
+  async function openHint(bugId: string) {
+    if (pendingBugId !== null) return;
+    setPendingBugId(bugId);
+    setErrors(({ [bugId]: _cleared, ...rest }) => rest);
+    try {
+      await onOpenHint({ target: 'scenario', bugId });
+    } catch (failure) {
+      setErrors((current) => ({ ...current, [bugId]: errorMessage(failure) }));
+    } finally {
+      setPendingBugId(null);
+    }
+  }
+
+  const done = state?.playbook.filter((step) => step.done).length ?? 0;
+
+  return (
+    <div className={styles.panel}>
+      {refreshError !== null && (
+        <p className={styles.refreshError} role="status">
+          Couldn&apos;t refresh the guide
+        </p>
+      )}
+      {state === null ? (
+        refreshError === null && (
+          <p className={styles.muted} role="status">
+            Loading the guide…
+          </p>
+        )
+      ) : (
+        <>
+          <section aria-labelledby={playbookId}>
+            <h3 id={playbookId} className={styles.heading}>
+              {`Playbook ${done} / ${state.playbook.length}`}
+            </h3>
+            <PlaybookChecklist steps={state.playbook} />
+          </section>
+
+          {state.scenarioBugs.length > 0 && (
+            <section aria-labelledby={bugsId}>
+              <h3 id={bugsId} className={styles.heading}>
+                Bugs to find
+              </h3>
+              <ul className={styles.bugs}>
+                {state.scenarioBugs.map((bug) => (
+                  <BugItem
+                    key={bug.bugId}
+                    bug={bug}
+                    pending={pendingBugId === bug.bugId}
+                    error={errors[bug.bugId]}
+                    onOpen={() => void openHint(bug.bugId)}
+                  />
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
+
+      <p className={styles.footer}>
+        Stuck? Ask the coach — it sees your code and the hints you&apos;ve opened.{' '}
+        <button type="button" className={styles.link} onClick={onAskCoach}>
+          Open the Coach tab
+        </button>
+      </p>
+    </div>
+  );
+}
