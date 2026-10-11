@@ -4,6 +4,7 @@ import type { SessionSettings, SessionSummary } from './session';
 import type { TestRunResult } from './testing';
 import type { ExplainBlock } from './grader';
 import type { TokenUsage } from './provider';
+import type { FlawOutcome, MutationOperator } from './flaws';
 
 /**
  * HTTP contract between web/ and server/. All bodies are JSON; errors are ApiError with a 4xx/5xx status.
@@ -122,6 +123,43 @@ export interface ReportResponse {
   events: SessionEvent[];
   /** True when a real model provider is configured, so the Grade button can be shown. */
   gradingAvailable?: boolean;
+  /** Every planted AI bug with a plain-language explanation. Only once the session has ended. */
+  revealedFlaws?: RevealedFlaw[];
+  /** The scenario's own bugs and fixes. Only once the session has ended; the UI hides it until asked. */
+  answerKey?: AnswerKey;
+}
+
+/** A planted "unreliable junior" bug, revealed after the session. */
+export interface RevealedFlaw {
+  flawId: string;
+  operator: MutationOperator;
+  /** The line as it should have been. */
+  originalLine: string;
+  /** The line the assistant actually showed. */
+  mutatedLine: string;
+  outcome: FlawOutcome;
+  appliedAtSeq?: number;
+  /** Two or three plain sentences: what changed, why it breaks things, and what the outcome means. */
+  explanation: string;
+}
+
+export interface AnswerKey {
+  /** The scenario author's notes on each planted scenario bug and its fix (markdown). */
+  notes: string;
+  /** Unified diff from the starter to the reference solution. */
+  referenceDiff: string;
+}
+
+// GET /api/coach/:sessionId/messages — 409 while the session is active
+export type ListCoachMessagesResponse = JuniorMessageView[];
+
+// POST /api/coach/:sessionId/messages — 409 while active, 429 after the message cap
+export interface SendCoachMessageRequest {
+  text: string;
+}
+export interface SendCoachMessageResponse {
+  prompt: JuniorMessageView;
+  response: JuniorMessageView;
 }
 
 // POST /api/grader/:sessionId/explain — logs one explain_check event per answer

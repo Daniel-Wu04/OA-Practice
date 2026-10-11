@@ -149,6 +149,14 @@ export interface ReportPageProps {
   onGrade?: () => void;
 }
 
+/** Post-session coach chat on the report page (web/src/report/). */
+export interface CoachPanelProps {
+  messages: JuniorMessageView[];
+  sending: boolean;
+  modelLabel: string;
+  onSend: (text: string) => void;
+}
+
 export interface HistoryPageProps {
   /** Newest first. */
   sessions: SessionSummary[];

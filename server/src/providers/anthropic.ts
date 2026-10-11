@@ -31,7 +31,7 @@ export interface AnthropicApiProviderOptions {
   effort?: Partial<Record<CompletionPurpose, Effort>>;
 }
 
-const DEFAULT_EFFORT: Record<CompletionPurpose, Effort> = { junior: 'low', grader: 'medium' };
+const DEFAULT_EFFORT: Record<CompletionPurpose, Effort> = { junior: 'low', grader: 'medium', coach: 'medium' };
 
 /** Models that take the server-side refusal fallback (beta). Haiku has none. */
 const FALLBACK_MODELS: ReadonlySet<string> = new Set(['claude-sonnet-5-5', 'claude-opus-5-5']);
@@ -83,6 +83,7 @@ export class AnthropicApiProvider implements LLMProvider {
     this.effort = {
       junior: opts.effort?.junior ?? DEFAULT_EFFORT.junior,
       grader: opts.effort?.grader ?? DEFAULT_EFFORT.grader,
+      coach: opts.effort?.coach ?? DEFAULT_EFFORT.coach,
     };
   }
 

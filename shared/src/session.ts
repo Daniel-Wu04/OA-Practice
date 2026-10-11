@@ -12,6 +12,8 @@ export const SESSION_LAYOUT = {
   flaws: 'flaws.json',
   /** Answers to the explain check. */
   explain: 'explain.json',
+  /** The post-session coach conversation (one JSON message per line). */
+  coach: 'coach.jsonl',
   workspace: 'workspace',
 } as const;
 

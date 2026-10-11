@@ -3,7 +3,7 @@ export interface ChatMessage {
   content: string;
 }
 
-export type CompletionPurpose = 'junior' | 'grader';
+export type CompletionPurpose = 'junior' | 'grader' | 'coach';
 
 /** Provider-neutral request. AnthropicApiProvider (M8) maps it to the Messages API. */
 export interface CompletionRequest {
