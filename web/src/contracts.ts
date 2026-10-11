@@ -7,6 +7,7 @@ import type {
   JuniorMessageView,
   LearnStateResponse,
   PlantedBugView,
+  PracticeHelpView,
   RevealedFlaw,
   ScenarioListItem,
   SessionEvent,
@@ -160,6 +161,8 @@ export interface ReportPageProps {
   answerKey?: AnswerKey;
   /** Learn sessions only: the debrief (final playbook and scenario bugs). */
   learn?: LearnStateResponse;
+  /** Practice sessions only (D44): the help used, shown in a "Help used" section. */
+  practice?: PracticeHelpView;
 }
 
 /** Post-session coach chat on the report page (web/src/report/). */

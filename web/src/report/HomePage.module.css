@@ -104,6 +104,11 @@
   gap: 8px;
 }
 
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
 .meta {
   color: var(--muted);
   font-size: 12px;

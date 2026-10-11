@@ -115,15 +115,30 @@ function loadJuniorSystemPrompt(profile: ProfileId): string;   // reads server/s
 | `GET` / `POST /api/junior/:sessionId/messages` | integration | 2 |
 | `GET /api/grader/:sessionId/report`, `POST …/explain` | integration | 2 |
 | `POST /api/grader/:sessionId/grade` | M8 (501 on the fake provider) | 3 |
-| `GET` / `POST /api/coach/:sessionId/messages` | coach (409 while active — except Learn sessions, which have the in-session coach (D35); stored in `coach.jsonl`) | post-M9, L2 |
-| `GET /api/learn/:sessionId` | L2 (409 unless a Learn session) → `LearnStateResponse` | L2 |
-| `POST /api/learn/:sessionId/hints` | L2 (404 unknown bug · 409 not Learn / not active / all levels open) → `OpenHintResponse` | L2 |
+| `GET` / `POST /api/coach/:sessionId/messages` | coach (409 while a Test session is active — Learn and Practice sessions have the in-session coach (D35, D43); stored in `coach.jsonl`; an in-session question is also logged as `coach_question`) | post-M9, L2, L4 |
+| `GET /api/learn/:sessionId` | L2, L4 (409 for a Test session) → `LearnStateResponse` (Practice: no playbook, no planted bugs, no bug topic/status while active) | L2, L4 |
+| `POST /api/learn/:sessionId/hints` | L2, L4 (404 unknown bug · 409 Test session / not active / all levels open / `planted` target in Practice) → `OpenHintResponse` | L2, L4 |
 
 Request/response types for every route are in `shared/src/api.ts`. Every route that takes a workspace path resolves it with `safeJoin`.
 
+## Modes
+
+`SessionSettings.mode` (shared/src/session.ts; absent = `test`). Learning scenarios run only in `learn`; practice scenarios in `practice` or `test` (`learn` → 400).
+
+| | Learn | Practice | Test |
+| --- | --- | --- | --- |
+| Deadline | none (`deadlineAt` absent) | `deadlineAt` set; the client shows "Time's up — keep going or submit" at zero and never ends the session (D41) | `deadlineAt` set; the client ends the session with `timeout` |
+| Unreliable junior | forced on, rate 0.5 | as sent (home page sends on, rate 0.25, D45/D54) | as sent (same) |
+| Planted-bug badge + hints | yes (D33) | no | no |
+| Scenario-bug hints | Guide tab, with topic and status | Hints tab, "Bug 1…N" only while active — no topic, no status (D53) | none |
+| In-session coach | yes, with playbook | yes, no playbook (D43) | no (after the end only) |
+| `hint_open` / `coach_question` events | yes | yes | never |
+| Graded | no (debrief, D36) | yes; grader gets `<help_used>` (D44) | yes |
+| Report extras | `learn` (debrief) | `practice` (`PracticeHelpView`: bugs with topic + levels opened, coach questions) | none |
+
 ## Session log rules
 
-- **Server-emitted:** `session_start`, `stage_start`, `stage_complete`, `ai_prompt`, `ai_response`, `test_run`, `hint_open` (Learn mode, L2), `session_end`. **Client-emitted:** everything in `CLIENT_EVENT_TYPES`.
+- **Server-emitted:** `session_start`, `stage_start`, `stage_complete`, `ai_prompt`, `ai_response`, `test_run`, `hint_open` (Learn and Practice), `coach_question` (Learn and Practice, active sessions only, L4), `session_end`. **Client-emitted:** everything in `CLIENT_EVENT_TYPES`.
 - The server assigns `seq` (arrival order) and `t` (`at` − session start, floored at 0). Consumers process events sorted by `t`, ties broken by `seq`.
 - **Ordering guarantee:** the client flushes pending edits (`WorkspaceHandle.flush()`) before every test run, prompt and session end, so a `file_edit` never arrives after the server event it preceded.
 - **Edits:** `file_edit` covers typing only. Flush pending typing for a file on 1.5 s idle, on switching files, on `flush()`, and immediately before an apply, paste or revert in that file. After apply / paste / revert, the snapshot is updated without emitting `file_edit`.

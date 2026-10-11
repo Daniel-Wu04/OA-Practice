@@ -5,7 +5,7 @@ import type { TestRunResult } from './testing';
 import type { ExplainBlock } from './grader';
 import type { TokenUsage } from './provider';
 import type { FlawOutcome, MutationOperator } from './flaws';
-import type { LearnStateResponse } from './learn';
+import type { LearnStateResponse, PracticeHelpView } from './learn';
 
 /**
  * HTTP contract between web/ and server/. All bodies are JSON; errors are ApiError with a 4xx/5xx status.
@@ -135,6 +135,8 @@ export interface ReportResponse {
   answerKey?: AnswerKey;
   /** Learn sessions only: the debrief (D36) — final playbook, scenario bugs (status from the final run), planted bugs. */
   learn?: LearnStateResponse;
+  /** Practice sessions only (D44): the hints opened per bug and the in-session coach questions. */
+  practice?: PracticeHelpView;
 }
 
 /** A planted "unreliable junior" bug, revealed after the session. */

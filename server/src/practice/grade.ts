@@ -1,25 +1,50 @@
-import type { GradeResponse, GraderReport, SessionSummary } from '@lp/shared';
-import { gradeSession, GraderOutputError, type GraderInput } from '../grader/judge';
+import type { GradeResponse, GraderReport, HintsFile, SessionEvent, SessionSummary } from '@lp/shared';
+import { gradeSession, GraderOutputError, type GraderInput, type HelpUsed } from '../grader/judge';
+import { ofType, sortEvents } from '../grader/metrics/sessionEvents';
 import { ProviderError } from '../providers';
 import { conflict, PracticeError } from './errors';
 import { explainBlocksFor } from './explain';
 import { exclusive, gradeKey } from './inflight';
+import { coachQuestionEvents, publicBugId, readScenarioHints } from './learn';
 import { buildMetricsInput } from './metricsInput';
 import { loadScenarioById, readNotes } from './scenario';
 import type { PracticeServices } from './services';
 import { sessionMode } from './session';
 
 const GRADE_TIMEOUT_MS = 240_000;
+const HINT_LEVELS = [1, 2, 3] as const;
+
+/**
+ * A Practice session's help (D44, D55), from the log: per `hints.json` bug (matched by its public `bug-<n>` id)
+ * the time each level was first opened, and every in-session coach question.
+ */
+function helpUsed(events: SessionEvent[], hints: HintsFile | null): HelpUsed {
+  const opens = ofType(sortEvents(events), 'hint_open').filter((event) => event.target === 'scenario');
+  const bugs =
+    hints?.bugs.map((bug, i) => {
+      const number = i + 1;
+      const bugId = publicBugId(number);
+      const opened = HINT_LEVELS.flatMap((level) => {
+        const first = opens.find((event) => event.bugId === bugId && event.level === level);
+        return first === undefined ? [] : [{ level, t: first.t }];
+      });
+      return { number, topic: bug.topic, opened };
+    }) ?? null;
+  const coachQuestions = coachQuestionEvents(events).map(({ seq, t, messageId, text }) => ({ seq, t, messageId, text }));
+  return { bugs, coachQuestions };
+}
 
 /** Everything the grader sees, read fresh from the ended session, its scenario and the stored answers. */
 async function buildGraderInput(services: PracticeServices, summary: SessionSummary): Promise<GraderInput> {
   const { outcome, metrics } = summary;
   if (outcome === undefined || metrics === undefined) throw conflict('The session has no outcome to grade');
   const scenario = await loadScenarioById(services.scenariosDir, summary.scenarioId);
-  const [input, plantedBugs, answers] = await Promise.all([
+  const practice = sessionMode(summary) === 'practice';
+  const [input, plantedBugs, answers, hints] = await Promise.all([
     buildMetricsInput(services, summary.sessionId, scenario),
     readNotes(scenario),
     services.store.readExplainAnswers(summary.sessionId),
+    practice ? readScenarioHints(scenario) : null,
   ]);
   return {
     model: services.graderModel,
@@ -39,6 +64,8 @@ async function buildGraderInput(services: PracticeServices, summary: SessionSumm
       const answer = answers?.[block.blockId];
       return answer === undefined ? [] : [{ block, answer }];
     }),
+    // Practice only: the grader is told the help used (D44); a Test request stays as it was.
+    ...(practice ? { help: helpUsed(input.events, hints) } : {}),
   };
 }
 

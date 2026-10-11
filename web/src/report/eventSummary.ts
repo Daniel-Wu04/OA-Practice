@@ -40,6 +40,8 @@ export function summarizeEvent(event: SessionEvent): string {
       return event.target === 'planted'
         ? `Opened hint ${event.level} for the planted bug`
         : `Opened hint ${event.level} for bug ${event.bugId}`;
+    case 'coach_question':
+      return `Coach question: ${truncate(event.text)}`;
     default: {
       const unreachable: never = event;
       return String((unreachable as { type?: string }).type ?? 'event');

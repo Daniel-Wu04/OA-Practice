@@ -384,11 +384,12 @@ describe('in a Learn session: the in-session coach (D35)', () => {
     expect(call.systemContext).toBe(`<task>\n${(await toyFile('starter/README.md')).trimEnd()}\n</task>`);
     expect(call.messages).toHaveLength(1);
     const content = lastMessage(call);
-    const tags = ['playbook', 'hints_opened', 'log', 'changed_files', 'open_files'];
+    const tags = ['mode', 'playbook', 'hints_opened', 'log', 'changed_files', 'open_files'];
     const positions = tags.map((tag) => content.indexOf(`<${tag}>\n`));
     expect(positions.every((p) => p >= 0), JSON.stringify(positions)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
     expect(content.endsWith('</open_files>\n\nWhere should I start?')).toBe(true);
+    expect(content.startsWith('<mode>\nLearn\n</mode>\n\n<playbook>\n')).toBe(true);
     expect(content).toContain('[x] Open the code\n[ ] Run the tests first\n[x] Write a plan note\n');
     expect(content).toContain(`Bug 1 (rest-contracts) — opened: Nudge; next: Where to look\n  Nudge: ${LEARN_HINTS.bugs[0]?.hints[0]}\nBug 2 (types-coercion) — no hints opened; next: Nudge\n`);
     expect(content).toMatch(/\n#\d+ \d\d:\d\d hint_open opened hint 1 for scenario bug bug-1\n/);
@@ -402,8 +403,10 @@ describe('in a Learn session: the in-session coach (D35)', () => {
     const junior = await request(app).post(`/api/junior/${id}/messages`).send({ text: 'Hi', contextFiles: [] });
     expect(junior.status).toBe(200);
     expect(test.provider.calls.find((c) => c.purpose === 'junior')?.systemContext).toBe(call.systemContext);
-    // Nothing went to events.jsonl.
-    expect(await rawEvents(test, id)).not.toContain('Where should I start?');
+    // The in-session question is logged once, as coach_question (D55); its own request was built before that.
+    const questions = (await test.services.store.readEvents(id)).filter((e) => e.type === 'coach_question');
+    expect(questions).toEqual([expect.objectContaining({ type: 'coach_question', messageId: 'c1', text: 'Where should I start?' })]);
+    expect(content).not.toContain('coach_question');
   });
 
   it('continues the same history after the session ends, with the post-session request', async () => {

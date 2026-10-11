@@ -59,17 +59,34 @@ describe('HomeRoute', () => {
     expect(screen.getByRole('button', { name: /Live one/ })).toBeInTheDocument();
   });
 
-  it('starts a session with the unreliable setting and opens it', async () => {
+  it('starts a Practice session with unreliable on by default and opens it', async () => {
     const reply = deferred<Reply>();
     const { callsTo } = setup({ 'POST /api/sessions': () => reply.promise });
     const user = userEvent.setup();
     render(<HomeRoute />);
-    await user.click(await screen.findByRole('checkbox', { name: /Unreliable junior/ }));
-    await user.click(screen.getByRole('button', { name: 'Start Tasks API' }));
+    await user.click(await screen.findByRole('button', { name: 'Practice Tasks API' }));
 
-    expect(callsTo('POST', '/api/sessions')[0]?.body).toEqual({ scenarioId: 'toy', settings: { unreliable: true } });
-    expect(screen.getByRole('button', { name: 'Start Tasks API' })).toBeDisabled();
+    expect(callsTo('POST', '/api/sessions')[0]?.body).toEqual({
+      scenarioId: 'toy',
+      settings: { mode: 'practice', unreliable: true },
+    });
+    expect(screen.getByRole('button', { name: 'Practice Tasks API' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Test Tasks API' })).toBeDisabled();
     reply.resolve({ status: 201, body: { session: created } });
+    await waitFor(() => expect(window.location.hash).toBe('#/session/s-new'));
+  });
+
+  it('starts a Test session with the unticked unreliable setting', async () => {
+    const { callsTo } = setup();
+    const user = userEvent.setup();
+    render(<HomeRoute />);
+    await user.click(await screen.findByRole('checkbox', { name: /Unreliable junior/ }));
+    await user.click(screen.getByRole('button', { name: 'Test Tasks API' }));
+
+    expect(callsTo('POST', '/api/sessions')[0]?.body).toEqual({
+      scenarioId: 'toy',
+      settings: { mode: 'test', unreliable: false },
+    });
     await waitFor(() => expect(window.location.hash).toBe('#/session/s-new'));
   });
 
@@ -89,11 +106,12 @@ describe('HomeRoute', () => {
     setup({ 'POST /api/sessions': { status: 409, body: { error: 'Scenario dependencies are missing: run npm install' } } });
     const user = userEvent.setup();
     render(<HomeRoute />);
-    await user.click(await screen.findByRole('button', { name: 'Start Tasks API' }));
+    await user.click(await screen.findByRole('button', { name: 'Practice Tasks API' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not start the session: Scenario dependencies are missing: run npm install',
     );
-    expect(screen.getByRole('button', { name: 'Start Tasks API' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Practice Tasks API' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Test Tasks API' })).toBeEnabled();
     expect(window.location.hash).toBe('');
   });
 

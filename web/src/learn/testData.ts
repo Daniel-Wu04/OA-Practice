@@ -33,3 +33,15 @@ export const HINT_TEXTS: Record<HintView['level'], string> = {
   2: 'Look at the route handler.',
   3: 'Return 404 when the task is missing.',
 };
+
+/** A scenario bug as an active Practice session sends it: opaque id, no topic and no status (D53). */
+export function makePracticeBug(overrides: Partial<ScenarioBugView> = {}): ScenarioBugView {
+  return { bugId: 'bug-1', number: 1, hints: [], ...overrides };
+}
+
+/** The learn state of an active Practice session: no playbook, no planted bugs (D33, D42). */
+export function makePracticeState(
+  scenarioBugs: ScenarioBugView[] = [makePracticeBug(), makePracticeBug({ bugId: 'bug-2', number: 2 })],
+): LearnStateResponse {
+  return { playbook: [], scenarioBugs, plantedBugs: [] };
+}

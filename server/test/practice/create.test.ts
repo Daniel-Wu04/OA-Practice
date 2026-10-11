@@ -52,14 +52,19 @@ describe('session mode at creation', () => {
     }
   });
 
-  it('refuses Learn mode for a practice scenario, and Practice mode until L4', async () => {
+  it('refuses Learn mode for a practice scenario, and runs it in Practice mode when asked', async () => {
     const test = await learnApp();
     const learn = await create(test, { scenarioId: 'toy', settings: { mode: 'learn' } });
     expect(learn.status).toBe(400);
     expect(learn.body).toEqual({ error: 'Learn mode needs a learning scenario.' });
     const practice = await create(test, { scenarioId: 'toy', settings: { mode: 'practice' } });
-    expect(practice.status).toBe(400);
-    expect(practice.body).toEqual({ error: 'Practice mode is not available yet.' });
+    expect(practice.status, JSON.stringify(practice.body)).toBe(201);
+    expect((practice.body as { session: SessionView }).session.summary.settings).toEqual({
+      juniorModel: 'fake-junior',
+      unreliable: false,
+      flawRate: 0.25,
+      mode: 'practice',
+    });
   });
 
   it('rejects an unknown mode with 400', async () => {

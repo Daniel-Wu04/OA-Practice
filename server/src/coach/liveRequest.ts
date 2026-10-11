@@ -1,16 +1,27 @@
-import { HINT_LEVEL_LABELS, type ChatMessage, type CompletionRequest, type HintView, type LearnStateResponse, type SessionEvent } from '@lp/shared';
+import {
+  HINT_LEVEL_LABELS,
+  type ChatMessage,
+  type CompletionRequest,
+  type HintView,
+  type LearnStateResponse,
+  type ScenarioBugView,
+  type SessionEvent,
+} from '@lp/shared';
 import { makeUnifiedDiff, renderEventLog } from '../grader/judge';
 import { sortEvents } from '../grader/metrics/sessionEvents';
 import { buildTaskContext, type JuniorRequestInput } from '../junior/request';
 import { loadCoachLiveSystemPrompt } from './prompts';
 
 /**
- * Everything the in-session coach (Learn mode, D35) sees, plus the conversation so far. The boundary is by
- * construction: there is no field for notes.md, the reference, hidden tests, unopened hint levels or flaw
- * details beyond the opened planted-bug levels.
+ * Everything the in-session coach (Learn and Practice modes, D35, D43) sees, plus the conversation so far. The
+ * boundary is by construction: there is no field for notes.md, the reference, hidden tests, unopened hint
+ * levels or flaw details beyond the opened planted-bug levels. In Practice, `learn` is the Practice view: no
+ * playbook, no planted bugs, and no bug topic or status (D53).
  */
 export interface LiveCoachRequestInput {
   model: string;
+  /** The session's mode: Practice gets no `<playbook>` section (D56). */
+  mode: 'learn' | 'practice';
   /** The task file, trailing newlines stripped (as the junior gets it). */
   taskText: string;
   /** The current stage; sent only when the scenario has more than one. */
@@ -33,6 +44,9 @@ export const OPEN_FILES_MAX_CHARS = 60_000;
 function section(tag: string, body: string): string {
   return `<${tag}>\n${body}\n</${tag}>`;
 }
+
+/** The `<mode>` section body, as the live coach prompt names the modes. */
+const MODE_LABELS: Record<LiveCoachRequestInput['mode'], string> = { learn: 'Learn', practice: 'Practice' };
 
 const stripTrailingNewlines = (text: string) => text.replace(/[\r\n]+$/, '');
 
@@ -59,9 +73,14 @@ function bugHintLines(title: string, hints: HintView[], labels: Record<HintView[
   return [`${title} — ${ladder}`, ...hints.map((hint) => `  ${labels[hint.level]}: ${hint.text}`)];
 }
 
+/** "Bug 2 (types-coercion)"; just "Bug 2" when the view carries no topic (an active Practice session, D53). */
+function scenarioBugTitle(bug: ScenarioBugView): string {
+  return bug.topic === undefined ? `Bug ${bug.number}` : `Bug ${bug.number} (${bug.topic})`;
+}
+
 function hintsOpened(learn: LearnStateResponse): string {
   const lines = [
-    ...learn.scenarioBugs.flatMap((bug) => bugHintLines(`Bug ${bug.number} (${bug.topic})`, bug.hints, HINT_LEVEL_LABELS)),
+    ...learn.scenarioBugs.flatMap((bug) => bugHintLines(scenarioBugTitle(bug), bug.hints, HINT_LEVEL_LABELS)),
     ...learn.plantedBugs.flatMap((bug) =>
       bugHintLines(`Planted bug in answer ${bug.messageId} block ${bug.blockIndex}`, bug.hints, PLANTED_HINT_LEVEL_LABELS),
     ),
@@ -102,14 +121,16 @@ export function openFilesSection(events: readonly SessionEvent[], workspaceFiles
 }
 
 /**
- * The in-session coach request (Learn mode, while the session is active). The task and stage go in
- * `systemContext` exactly as the junior gets them, so `system` caching reuses them across questions; the
+ * The in-session coach request (Learn and Practice modes, while the session is active). The task and stage go
+ * in `systemContext` exactly as the junior gets them, so `system` caching reuses them across questions; the
  * live material changes with every question, so it goes in the last message, before the question.
+ * Sections: mode, playbook (Learn only), hints_opened, log, changed_files, open_files.
  */
 export function buildLiveCoachRequest(input: LiveCoachRequestInput): CompletionRequest {
   const diff = makeUnifiedDiff(input.starterFiles, input.workspaceFiles);
   const content = [
-    section('playbook', playbookLines(input.learn)),
+    section('mode', MODE_LABELS[input.mode]),
+    ...(input.mode === 'learn' ? [section('playbook', playbookLines(input.learn))] : []),
     section('hints_opened', hintsOpened(input.learn)),
     section('log', renderEventLog(input.events)),
     section('changed_files', diff.trim() === '' ? 'no changes' : diff.trimEnd()),

@@ -65,6 +65,10 @@ This section is the one home for rulings. Other docs point here.
 | D50 | **App icon:** a simple monogram drawn in code at `pnpm app:build` (CoreGraphics → PNGs → `iconutil` → `.icns`), no image assets. | Daniel, 2026-10-11. |
 | D51 | **Loose ends closed 2026-10-11:** the four practice scenarios' task texts say "Run tests" instead of `npm test` (spoiler-free agent, re-validated); the toy scenario and its two test sessions were removed from the data folder (the repo fixture stays); `PRACTICE_PROVIDER=anthropic` is set in `.env`, so the app uses real models (Sonnet 5.5; Haiku via `PRACTICE_JUNIOR_MODEL` if cheaper is wanted). No model picker on the home page. | Daniel, 2026-10-11: "ok with the costs". |
 | D52 | **D21 (refusal fallback) and D22 (effort levels) confirmed** by the live calls of D39/D40 — settled, no longer overrulable defaults. | Daniel, 2026-10-11. |
+| D53 | **Practice Hints tab shows "Bug 1…N" only** while the session is active: the opened levels and a button for the next, but no topic and no fixed / checked-at-submit status (the server leaves both out of the learn state, and the in-session coach gets the same). The report shows topics and levels opened once the session has ended. | Daniel, 2026-10-11 (lead recommendation accepted). Looking at the tab must not be unrecorded help; the bug count still shows (accepted). |
+| D54 | **Starting Practice before the L5 Start dialog:** each practice scenario card gets **Practice** and **Test** buttons; the "Unreliable junior" checkbox starts checked (D45). The server's own default for `unreliable` stays `false`, so API callers and existing tests are unchanged. | Daniel, 2026-10-11 (lead recommendation accepted). L5 moves both into the Start dialog (D46). |
+| D55 | **In-session coach questions are logged** as a server event `coach_question` (message id + text) in Learn and Practice, alongside `hint_open`; post-session questions are not. The grader gets a `<help_used>` section in Practice (hints per bug and level, coach questions, with times); `grader.md`: grade as usual, never lower a score for help, and the summary names the help used. | Lead ruling, 2026-10-11 (D43/D44 "recorded"). One timeline for the grader, the coach and the report. |
+| D56 | **One in-session coach prompt for Learn and Practice** with a `<mode>` section; in Practice the coach answers what was asked and stops, has no playbook, and never points at problems in the assistant's code (ask how they would check it instead). The D40 ladder applies in both. | Lead ruling, 2026-10-11. Catching AI mistakes unaided is what Practice measures. |
 
 ## Architecture
 
@@ -175,7 +179,8 @@ One step at a time; each step's file list goes to Daniel for "go" first.
 | D27, D28 | Native app and 3 new planted-bug operators built and verified (server 742 tests, web 315); first live check passed (D39). |
 | L1–L3 | Topics + scenario format, Learn mode (server + web), two learning scenarios and ladders for the four practice scenarios — built and verified (server 867 tests, web 420; headless UI walkthrough; coach leak test; 2 live coach calls). |
 | L4a | Coach follows the hint ladder (D40): request names each level and what is open/next per bug; `coach-live.md` ladder rules; 4/4 stand-ins and 1 live call within the ladder ([research/coach-standins.md](research/coach-standins.md)); server 870 tests, web 420. |
-| Next | L4 Practice mode, L5 roadmap + polish, L6 live batch. |
+| L4 | Practice mode (D41–D45, D53–D56): Practice/Test buttons, soft timer, Hints and Coach tabs, `coach_question` events, `<help_used>` for the grader, "Help used" on the report; stand-ins (coach 3/3, grader) and a headless-Chrome pass ([research/coach-standins.md](research/coach-standins.md)); server 884 tests, web 475. |
+| Next | L5 roadmap + polish, L6 live batch. |
 
 ## Build waves
 

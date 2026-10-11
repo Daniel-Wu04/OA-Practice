@@ -103,32 +103,68 @@ describe('HomePage scenarios', () => {
     expect(cart.getByText('45 min')).toBeInTheDocument();
   });
 
-  it('greys an invalid scenario, shows its problem and gives it no Start button', () => {
+  it('greys an invalid scenario, shows its problem and gives it no Practice or Test button', () => {
     renderHome();
     const broken = card('Broken scenario');
     expect(broken).toHaveAttribute('data-valid', 'false');
     expect(within(broken).getByText(/scenario\.json is not valid JSON/)).toBeInTheDocument();
     expect(within(broken).queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /^Start / })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /^(Practice|Test) / })).toHaveLength(4);
   });
 
-  it('starts a scenario with unreliable off by default', async () => {
+  it('has the unreliable checkbox checked by default', () => {
+    renderHome();
+    expect(screen.getByRole('checkbox', { name: /Unreliable junior \(plants subtle bugs in some answers\)/ })).toBeChecked();
+  });
+
+  it('gives each valid scenario a Practice and a Test button named after it', () => {
+    renderHome();
+    const tasks = within(card('Tasks API'));
+    expect(tasks.getAllByRole('button').map((b) => b.textContent)).toEqual(['Practice', 'Test']);
+    expect(tasks.getByRole('button', { name: 'Practice Tasks API' })).toBeInTheDocument();
+    expect(tasks.getByRole('button', { name: 'Test Tasks API' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Start / })).not.toBeInTheDocument();
+  });
+
+  it('explains Practice and Test under the Scenarios heading', () => {
+    renderHome();
+    const note =
+      "Practice: the timer won't stop you, and hints and a coach are there on request (recorded, shown to the grader). Test: hard time limit, no help until you submit.";
+    const region = within(screen.getByRole('region', { name: 'Scenarios' }));
+    expect(region.getByText(note)).toBeInTheDocument();
+    const heading = region.getByRole('heading', { name: 'Scenarios' });
+    expect(heading.compareDocumentPosition(region.getByText(note)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('starts Practice with unreliable on by default', async () => {
     const { onStart } = renderHome();
-    expect(screen.getByRole('checkbox', { name: /Unreliable junior \(plants subtle bugs in some answers\)/ })).not.toBeChecked();
-    await userEvent.click(screen.getByRole('button', { name: 'Start Tasks API' }));
-    expect(onStart).toHaveBeenCalledExactlyOnceWith('tasks-api', { unreliable: false });
+    await userEvent.click(screen.getByRole('button', { name: 'Practice Tasks API' }));
+    expect(onStart).toHaveBeenCalledExactlyOnceWith('tasks-api', { mode: 'practice', unreliable: true });
   });
 
-  it('passes the unreliable checkbox to onStart', async () => {
+  it('starts Test with unreliable on by default', async () => {
+    const { onStart } = renderHome();
+    await userEvent.click(screen.getByRole('button', { name: 'Test Shopping cart' }));
+    expect(onStart).toHaveBeenCalledExactlyOnceWith('cart', { mode: 'test', unreliable: true });
+  });
+
+  it('sends unreliable: false to both buttons once the checkbox is unticked', async () => {
     const { onStart } = renderHome();
     await userEvent.click(screen.getByRole('checkbox', { name: /Unreliable junior/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Start Shopping cart' }));
-    expect(onStart).toHaveBeenCalledExactlyOnceWith('cart', { unreliable: true });
+    expect(screen.getByRole('checkbox', { name: /Unreliable junior/ })).not.toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Practice Shopping cart' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Test Shopping cart' }));
+    expect(onStart.mock.calls).toEqual([
+      ['cart', { mode: 'practice', unreliable: false }],
+      ['cart', { mode: 'test', unreliable: false }],
+    ]);
   });
 
-  it('disables every Start button while starting', () => {
+  it('disables every Practice and Test button while starting', () => {
     renderHome({ starting: true });
-    for (const button of screen.getAllByRole('button', { name: /^Start / })) {
+    const buttons = screen.getAllByRole('button', { name: /^(Practice|Test) / });
+    expect(buttons).toHaveLength(4);
+    for (const button of buttons) {
       expect(button).toBeDisabled();
     }
   });
@@ -164,8 +200,8 @@ describe('HomePage Learn section', () => {
       'Shopping cart',
       'Broken scenario',
     ]);
-    expect(practice.getAllByRole('button', { name: /^Start / })).toHaveLength(2);
-    expect(learn.queryByRole('button', { name: /^Start / })).not.toBeInTheDocument();
+    expect(practice.getAllByRole('button', { name: /^(Practice|Test) / })).toHaveLength(4);
+    expect(learn.queryByRole('button', { name: /^(Practice|Test) / })).not.toBeInTheDocument();
   });
 
   it('shows the summary and the topic titles as chips', () => {
@@ -204,8 +240,8 @@ describe('HomePage Learn section', () => {
     const { onStart } = renderHome();
     expect(screen.queryByRole('heading', { name: 'Learn' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Learn / })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Start Tasks API' }));
-    expect(onStart).toHaveBeenCalledExactlyOnceWith('tasks-api', { unreliable: false });
+    await userEvent.click(screen.getByRole('button', { name: 'Practice Tasks API' }));
+    expect(onStart).toHaveBeenCalledExactlyOnceWith('tasks-api', { mode: 'practice', unreliable: true });
   });
 });
 

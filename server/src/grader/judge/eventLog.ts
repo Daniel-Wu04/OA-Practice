@@ -1,4 +1,4 @@
-import type { SessionEvent } from '@lp/shared';
+import type { SessionEvent, SessionEventOf } from '@lp/shared';
 import { sortEvents } from '../metrics/sessionEvents';
 
 const TRUNCATED = '…[truncated]';
@@ -12,7 +12,7 @@ function truncate(text: string, max: number): string {
 }
 
 /** `t` is milliseconds since session start; minutes are padded to 2 digits, never capped. */
-function clock(tMs: number): string {
+export function clock(tMs: number): string {
   const total = Math.floor(tMs / 1000);
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
@@ -22,11 +22,24 @@ interface Rendered {
   body?: string;
 }
 
+/** The mode and time limit; Test (and sessions from before modes) shows only the limit. */
+function modeAndLimit(event: SessionEventOf<'session_start'>): string {
+  const limit = `limit=${event.timeLimitMinutes}min`;
+  switch (event.settings.mode) {
+    case 'learn':
+      // Learn mode has no timer, so the log must not suggest one.
+      return 'mode=learn (no time limit)';
+    case 'practice':
+      return `mode=practice ${limit}`;
+    default:
+      return limit;
+  }
+}
+
 function describe(event: SessionEvent): Rendered {
   switch (event.type) {
     case 'session_start': {
-      // Learn mode has no timer, so the log must not suggest one.
-      const limit = event.settings.mode === 'learn' ? 'mode=learn (no time limit)' : `limit=${event.timeLimitMinutes}min`;
+      const limit = modeAndLimit(event);
       return {
         details: `scenario=${event.scenarioId} profile=${event.profile} ${limit} unreliable=${event.settings.unreliable ? 'on' : 'off'}`,
       };
@@ -77,6 +90,8 @@ function describe(event: SessionEvent): Rendered {
       return { details: `${event.blockId} ${event.path}:${event.startLine}-${event.endLine}`, body: event.answer };
     case 'hint_open':
       return { details: `opened hint ${event.level} for ${event.target === 'scenario' ? 'scenario bug' : 'planted bug'} ${event.bugId}` };
+    case 'coach_question':
+      return { details: event.messageId, body: event.text };
   }
 }
 

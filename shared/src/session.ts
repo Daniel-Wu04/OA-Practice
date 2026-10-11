@@ -19,12 +19,20 @@ export const SESSION_LAYOUT = {
 
 /**
  * Learn → Practice → Test (PLAN.md D30). Learning scenarios run only in `learn`; practice scenarios in
- * `practice` (from L4) or `test`. Absent (sessions created before L2) means `test`.
+ * `practice` or `test`. Absent (sessions created before L2) means `test`.
+ * - `learn`: no deadline, Guide tab (playbook + hint ladders), planted-bug badge, in-session coach, not graded.
+ * - `practice`: a deadline the client counts down to but never ends the session at (D41); Hints tab
+ *   (scenario-bug ladders only, D42/D53); in-session coach (D43); graded with the help used listed (D44).
+ * - `test`: the deadline ends the session (`timeout`); no hints, coach only after the end; graded.
  */
 export type SessionMode = 'learn' | 'practice' | 'test';
 
 export interface SessionSettings {
-  /** Absent means `test`. In `learn` the server forces `unreliable: true` and `flawRate: 0.5` (D33). */
+  /**
+   * Absent means `test`. In `learn` the server forces `unreliable: true` and `flawRate: 0.5` (D33). In `practice`
+   * and `test` the client's `unreliable` / `flawRate` are kept; the home page sends `unreliable: true` unless the
+   * candidate unticks it (D45, D54). The server's own default stays `false`.
+   */
   mode?: SessionMode;
   /** Model id for the junior assistant; the default is chosen in M6. */
   juniorModel: string;

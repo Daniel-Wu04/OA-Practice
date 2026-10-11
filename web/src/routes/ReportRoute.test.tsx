@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExplainBlock, JuniorMessageView, ReportResponse } from '@lp/shared';
-import { makeLearnState, makePlaybook } from '../learn/testData';
+import { makeLearnState, makePlaybook, makeScenarioBug } from '../learn/testData';
 import { strong } from '../report/testData';
 import { ReportRoute } from './ReportRoute';
 import { deferred, mockFetch, resetLocation } from './testUtils';
@@ -64,6 +64,30 @@ describe('ReportRoute', () => {
     expect(screen.getByRole('heading', { name: 'Playbook 5/9' })).toBeInTheDocument();
     expect(screen.getByText("Learn sessions aren't graded — the debrief above is your feedback.")).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Grade/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the Help used section from the practice data in the report', async () => {
+    mockFetch({
+      [`GET ${REPORT}`]: {
+        body: report({
+          practice: {
+            scenarioBugs: [makeScenarioBug({ hints: [{ level: 1, text: 'A nudge.' }] })],
+            coachQuestions: [{ messageId: 'c1', text: 'What does this error mean?', t: 65_000 }],
+          },
+        }),
+      },
+    });
+    render(<ReportRoute sessionId={ID} />);
+    expect(await screen.findByRole('heading', { level: 2, name: 'Help used' })).toBeInTheDocument();
+    expect(screen.getByText('Bug 1 · Validation & guards — Nudge')).toBeInTheDocument();
+    expect(screen.getByText('1:05 — What does this error mean?')).toBeInTheDocument();
+  });
+
+  it('shows no Help used section when the report carries no practice data', async () => {
+    mockFetch({ [`GET ${REPORT}`]: { body: report() } });
+    render(<ReportRoute sessionId={ID} />);
+    await screen.findByRole('heading', { level: 1, name: 'Toy: tasks API' });
+    expect(screen.queryByRole('heading', { name: 'Help used' })).not.toBeInTheDocument();
   });
 
   it('posts the explain answers and shows them from the updated report', async () => {

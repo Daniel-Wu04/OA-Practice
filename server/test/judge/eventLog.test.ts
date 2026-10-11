@@ -150,6 +150,26 @@ describe('renderEventLog (synthetic events)', () => {
     expect(lines[0]).not.toContain('60');
   });
 
+  it('renders a Practice session_start with its mode and time limit', () => {
+    const lines = renderEventLog([
+      ev(1, 0, {
+        type: 'session_start',
+        scenarioId: 'toy',
+        profile: 'amazon-oa',
+        timeLimitMinutes: 45,
+        settings: { mode: 'practice', juniorModel: 'm', unreliable: false, flawRate: 0.25 },
+      }),
+    ]).split('\n');
+    expect(lines).toEqual(['#1 00:00 session_start scenario=toy profile=amazon-oa mode=practice limit=45min unreliable=off']);
+  });
+
+  it('renders coach_question with the message id and the question as an indented body', () => {
+    const lines = renderEventLog([
+      ev(3, 242_000, { type: 'coach_question', messageId: 'c1', text: 'What does this error mean?\nIt says 404.' }),
+    ]).split('\n');
+    expect(lines).toEqual(['#3 04:02 coach_question c1', '    What does this error mean?', '    It says 404.']);
+  });
+
   it('renders hint_open with the level and the kind of bug', () => {
     const lines = renderEventLog([
       ev(1, 61_000, { type: 'hint_open', target: 'scenario', bugId: 'bug-2', level: 2 }),

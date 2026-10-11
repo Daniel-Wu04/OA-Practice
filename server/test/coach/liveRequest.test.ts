@@ -22,6 +22,7 @@ const LEARN: LearnStateResponse = {
 function input(over: Partial<LiveCoachRequestInput> = {}): LiveCoachRequestInput {
   return {
     model: 'coach-model',
+    mode: 'learn',
     taskText: 'Fix the tasks API.',
     learn: LEARN,
     events: log({ type: 'file_open', path: 'src/app.js' }),
@@ -33,7 +34,7 @@ function input(over: Partial<LiveCoachRequestInput> = {}): LiveCoachRequestInput
   };
 }
 
-const TAGS = ['playbook', 'hints_opened', 'log', 'changed_files', 'open_files'];
+const TAGS = ['mode', 'playbook', 'hints_opened', 'log', 'changed_files', 'open_files'];
 
 describe('buildLiveCoachRequest', () => {
   it('sends the live prompt in system, the task in systemContext, caches system, and puts the sections then the question last', () => {
@@ -51,7 +52,35 @@ describe('buildLiveCoachRequest', () => {
     const positions = TAGS.map((tag) => content.indexOf(`<${tag}>\n`));
     expect(positions.every((p) => p >= 0), JSON.stringify(positions)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
-    expect(content.startsWith('<playbook>\n')).toBe(true);
+    expect(content.startsWith('<mode>\nLearn\n</mode>\n\n<playbook>\n')).toBe(true);
+    expect(content.endsWith('</open_files>\n\nWhat should I look at next?')).toBe(true);
+  });
+
+  it('in Practice: a Practice mode section, no playbook section, and bug titles without a topic', () => {
+    const learn: LearnStateResponse = {
+      playbook: [],
+      scenarioBugs: [
+        { bugId: 'bug-1', number: 1, hints: [{ level: 1, text: 'Look at the status.' }] },
+        { bugId: 'bug-2', number: 2, hints: [] },
+      ],
+      plantedBugs: [],
+    };
+    const content = buildLiveCoachRequest(input({ mode: 'practice', learn })).messages.at(-1)?.content ?? '';
+    const tags = TAGS.filter((tag) => tag !== 'playbook');
+    const positions = tags.map((tag) => content.indexOf(`<${tag}>\n`));
+    expect(positions.every((p) => p >= 0), JSON.stringify(positions)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    expect(content.startsWith('<mode>\nPractice\n</mode>\n\n<hints_opened>\n')).toBe(true);
+    expect(content).not.toContain('<playbook>');
+    expect(content).toContain(
+      [
+        '<hints_opened>',
+        'Bug 1 — opened: Nudge; next: Where to look',
+        '  Nudge: Look at the status.',
+        'Bug 2 — no hints opened; next: Nudge',
+        '</hints_opened>',
+      ].join('\n'),
+    );
     expect(content.endsWith('</open_files>\n\nWhat should I look at next?')).toBe(true);
   });
 

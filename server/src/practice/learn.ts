@@ -13,6 +13,7 @@ import {
   type ScenarioManifest,
   type SessionEvent,
   type SessionEventOf,
+  type SessionMode,
   type SessionSummary,
 } from '@lp/shared';
 import { computeFlawOutcomes, promptNamesRepo } from '../grader/metrics';
@@ -30,13 +31,16 @@ import { requireActive, sessionMode, workspaceDir } from './session';
 const READ_BEFORE_APPLY_MS = 15_000;
 const LEVELS = 3;
 
+/** The modes with hint ladders and the in-session coach (PLAN.md D30): Learn and Practice. */
+export type HelpMode = Exclude<SessionMode, 'test'>;
+
 /** Everything the learn state is computed from. */
 export interface LearnStateInput {
   events: SessionEvent[];
   manifest: ScenarioManifest;
   /** The scenario's `hints.json`; null when it is missing or invalid (then there are no scenario bugs). */
   hints: HintsFile | null;
-  /** `flaws.json`. */
+  /** `flaws.json`. Unused in Practice (no planted-bug ladders, D42), so readLearnInput leaves it empty there. */
   flaws: InjectedFlaw[];
   /** The workspace now (`live`), or as the session left it (`final`). */
   workspaceFiles: Record<string, string>;
@@ -46,6 +50,9 @@ export interface LearnStateInput {
 }
 
 type TestRunEvent = SessionEventOf<'test_run'>;
+
+/** What the scenario bugs are computed from: no flaws and no workspace files. */
+type ScenarioBugInput = Pick<LearnStateInput, 'events' | 'manifest' | 'hints' | 'starterFiles' | 'mode'>;
 
 /** The file part of a test id (`${file} > ${name}`). */
 function testFile(testId: string): string {
@@ -58,7 +65,7 @@ function testFile(testId: string): string {
  * The second half matters because hidden tests are overlaid into the same folders for the final run
  * (e.g. `tests/tasks.hidden.test.js`) but never exist in the starter.
  */
-function isVisibleTest(testId: string, input: LearnStateInput): boolean {
+function isVisibleTest(testId: string, input: Pick<LearnStateInput, 'manifest' | 'starterFiles'>): boolean {
   const file = testFile(testId);
   return matchesPaths(file, input.manifest.visibleTestPaths) && Object.hasOwn(input.starterFiles, file);
 }
@@ -91,7 +98,7 @@ function openedLevels(sorted: readonly SessionEvent[], target: 'scenario' | 'pla
   return Math.min(opened, LEVELS);
 }
 
-function scenarioBugs(input: LearnStateInput, sorted: readonly SessionEvent[]): ScenarioBugView[] {
+function scenarioBugs(input: ScenarioBugInput, sorted: readonly SessionEvent[]): ScenarioBugView[] {
   const visibleRuns = sorted.filter(isVisibleTestRun) as TestRunEvent[];
   const latestVisible = visibleRuns.at(-1);
   const finalRun = ofType(sorted, 'test_run')
@@ -210,22 +217,55 @@ export function computeLearnState(input: LearnStateInput): LearnStateResponse {
   };
 }
 
+/** D53: the keys are left out (not set to undefined), so they cannot reach the client or the coach. */
+function withoutTopicAndStatus({ topic: _topic, status: _status, ...bug }: ScenarioBugView): ScenarioBugView {
+  return bug;
+}
+
+/**
+ * The Hints tab's state (Practice mode, D42, D53): scenario-bug ladders only, never a playbook or planted
+ * bugs. While the session is active (`live`) no bug carries a topic or status; once ended (`final`) the bugs
+ * are as in Learn's ended view. Pure: everything comes from `input`.
+ */
+export function computePracticeState(input: ScenarioBugInput): LearnStateResponse {
+  const bugs = scenarioBugs(input, sortEvents(input.events));
+  return {
+    playbook: [],
+    scenarioBugs: input.mode === 'live' ? bugs.map(withoutTopicAndStatus) : bugs,
+    plantedBugs: [],
+  };
+}
+
+/** The state a Learn or Practice session shows. */
+export function stateFor(helpMode: HelpMode, input: LearnStateInput): LearnStateResponse {
+  return helpMode === 'practice' ? computePracticeState(input) : computeLearnState(input);
+}
+
+/** Every in-session coach question (`coach_question`, D55), by t then seq. */
+export function coachQuestionEvents(events: readonly SessionEvent[]): SessionEventOf<'coach_question'>[] {
+  return ofType(sortEvents(events), 'coach_question');
+}
+
 /** The scenario's hint ladders; null when `hints.json` is missing or invalid. */
 export async function readScenarioHints(scenario: LoadedScenario): Promise<HintsFile | null> {
   const file = await readHintsFile(scenario.dir);
   return file.present && file.result.ok ? file.result.hints : null;
 }
 
-/** Reads the learn-state input fresh from the session and its scenario. Never reads notes, reference or hidden tests. */
+/**
+ * Reads the learn-state input fresh from the session and its scenario. Never reads notes, reference or hidden
+ * tests; a Practice session's flaws.json is not read either.
+ */
 export async function readLearnInput(
   services: PracticeServices,
   sessionId: string,
   scenario: LoadedScenario,
   mode: LearnStateInput['mode'],
+  helpMode: HelpMode,
 ): Promise<LearnStateInput> {
   const [events, flaws, hints, starterFiles, workspaceFiles] = await Promise.all([
     services.store.readEvents(sessionId),
-    services.store.readFlaws(sessionId),
+    helpMode === 'learn' ? services.store.readFlaws(sessionId) : [],
     readScenarioHints(scenario),
     readFiles(starterDir(scenario)),
     readFiles(workspaceDir(services, sessionId)),
@@ -233,17 +273,20 @@ export async function readLearnInput(
   return { events, manifest: scenario.manifest, hints, flaws, workspaceFiles, starterFiles, mode };
 }
 
-function requireLearn(summary: SessionSummary): void {
-  if (sessionMode(summary) !== 'learn') throw conflict('Not a Learn session.');
+/** The session's mode when it is Learn or Practice; 409 for a Test session (old summaries without a mode included). */
+function requireHelpMode(summary: SessionSummary): HelpMode {
+  const mode = sessionMode(summary);
+  if (mode === 'test') throw conflict('Hints are only available in Learn and Practice sessions.');
+  return mode;
 }
 
 /** GET /api/learn/:sessionId — live while the session is active, final once it has ended. */
 export async function getLearnState(services: PracticeServices, sessionId: string): Promise<LearnStateResponse> {
   const summary = await services.store.readSummary(sessionId);
-  requireLearn(summary);
+  const helpMode = requireHelpMode(summary);
   const scenario = await loadScenarioById(services.scenariosDir, summary.scenarioId);
   const mode = summary.status === 'active' ? 'live' : 'final';
-  return computeLearnState(await readLearnInput(services, sessionId, scenario, mode));
+  return stateFor(helpMode, await readLearnInput(services, sessionId, scenario, mode, helpMode));
 }
 
 function parseOpenHint(body: unknown): OpenHintRequest {
@@ -263,17 +306,20 @@ function findBug(state: LearnStateResponse, request: OpenHintRequest): { hints: 
 
 /**
  * POST /api/learn/:sessionId/hints — opens the next level for one bug and logs `hint_open` (scenario bugs by
- * their public `bug-<number>` id, planted bugs by flaw id).
- * 400 bad body · 404 unknown bug · 409 not Learn, not active, or all levels open. One at a time per session.
+ * their public `bug-<number>` id, planted bugs by flaw id; Practice has scenario bugs only).
+ * 400 bad body · 404 unknown bug · 409 a Test session, a planted bug in Practice, not active, or all levels
+ * open. One at a time per session.
  */
 export function openHint(services: PracticeServices, sessionId: string, body: unknown): Promise<OpenHintResponse> {
   const request = parseOpenHint(body);
   return exclusive(services, hintKey(sessionId), 'A hint is already being opened', async () => {
-    requireLearn(await services.store.readSummary(sessionId));
+    const helpMode = requireHelpMode(await services.store.readSummary(sessionId));
+    // Before any lookup, whatever the id: the answer never says whether a flaw id exists (D33, D42).
+    if (helpMode === 'practice' && request.target === 'planted') throw conflict('Planted bugs have no hints in Practice.');
     const summary = await requireActive(services, sessionId);
     const scenario = await loadScenarioById(services.scenariosDir, summary.scenarioId);
-    const input = await readLearnInput(services, sessionId, scenario, 'live');
-    const bug = findBug(computeLearnState(input), request);
+    const input = await readLearnInput(services, sessionId, scenario, 'live', helpMode);
+    const bug = findBug(stateFor(helpMode, input), request);
     if (!bug) {
       throw new PracticeError(404, `Unknown ${request.target === 'scenario' ? 'bug' : 'planted bug'}: ${request.bugId}`);
     }
@@ -285,7 +331,7 @@ export function openHint(services: PracticeServices, sessionId: string, body: un
       { type: 'hint_open', target: request.target, bugId: request.bugId, level },
       services.now(),
     );
-    const state = computeLearnState({ ...input, events: await services.store.readEvents(sessionId) });
+    const state = stateFor(helpMode, { ...input, events: await services.store.readEvents(sessionId) });
     const hint = findBug(state, request)?.hints[level - 1];
     if (!hint) throw new Error(`Hint level ${level} for ${request.bugId} did not open`);
     return { hint, state };

@@ -10,10 +10,11 @@ import { buildLiveCoachRequest, type LiveCoachRequestInput } from '../coach/live
 import { buildCoachRequest, type CoachRequestInput } from '../coach/request';
 import { makeUnifiedDiff } from '../grader/judge';
 import { ProviderError } from '../providers/errors';
+import { SessionClosedError } from '../sessions';
 import { badRequest, conflict, isRecord, PracticeError } from './errors';
 import { explainBlocksFor } from './explain';
-import { coachKey, exclusive } from './inflight';
-import { computeLearnState, readLearnInput } from './learn';
+import { coachKey, endKey, exclusive, isRunning } from './inflight';
+import { readLearnInput, stateFor, type HelpMode } from './learn';
 import { buildMetricsInput } from './metricsInput';
 import { answerKeyFor, revealedFlawsFor } from './reveal';
 import { loadScenarioById, readNotes, readTaskText } from './scenario';
@@ -31,15 +32,19 @@ function coachModelFor(services: PracticeServices): string {
 }
 
 /**
- * 404 for an unknown session; 409 while it is active (the post-session coach sees every secret) — except in
- * Learn mode, whose in-session coach (D35) gets only what the candidate has seen.
+ * 404 for an unknown session; 409 while a Test session is active (the post-session coach sees every secret).
+ * Learn and Practice sessions have the in-session coach (D35, D43), which gets only what the candidate has
+ * seen: `live` is their mode while the session is active, and null once it has ended (the post-session coach).
  */
-async function requireCoachAvailable(services: PracticeServices, sessionId: string): Promise<SessionSummary> {
+async function requireCoachAvailable(
+  services: PracticeServices,
+  sessionId: string,
+): Promise<{ summary: SessionSummary; live: HelpMode | null }> {
   const summary = await services.store.readSummary(sessionId);
-  if (summary.status === 'active' && sessionMode(summary) !== 'learn') {
-    throw conflict('The coach is available once the session has ended');
-  }
-  return summary;
+  if (summary.status !== 'active') return { summary, live: null };
+  const mode = sessionMode(summary);
+  if (mode === 'test') throw conflict('The coach is available once the session has ended');
+  return { summary, live: mode };
 }
 
 export async function listCoachMessages(
@@ -109,29 +114,32 @@ async function coachInput(
 const stripTrailingNewlines = (text: string) => text.replace(/[\r\n]+$/, '');
 
 /**
- * An active Learn session's material, read fresh: the task and current stage, the live learn state (opened
- * hints only), the log and the workspace. Never reads notes.md, the reference, hidden tests or hints.json
- * beyond the opened levels (computeLearnState drops the rest).
+ * An active Learn or Practice session's material, read fresh: the task and current stage, the live state
+ * for its mode (opened hints only; in Practice also no playbook, planted bugs, topics or statuses), the log
+ * and the workspace. Never reads notes.md, the reference, hidden tests or hints.json beyond the opened levels
+ * (the state drops the rest).
  */
 async function liveCoachInput(
   services: PracticeServices,
   summary: SessionSummary,
+  mode: HelpMode,
   history: ChatMessage[],
   question: string,
 ): Promise<LiveCoachRequestInput> {
   const scenario = await loadScenarioById(services.scenariosDir, summary.scenarioId);
   const { manifest } = scenario;
   const [learn, taskText] = await Promise.all([
-    readLearnInput(services, summary.sessionId, scenario, 'live'),
+    readLearnInput(services, summary.sessionId, scenario, 'live', mode),
     readTaskText(scenario),
   ]);
   const stageIndex = manifest.stages.findIndex((s) => s.id === currentStageId(learn.events, manifest));
   const stage = manifest.stages[stageIndex];
   return {
     model: coachModelFor(services),
+    mode,
     taskText: stripTrailingNewlines(taskText),
     stage: stage && { index: stageIndex, total: manifest.stages.length, title: stage.title, description: stage.description },
-    learn: computeLearnState(learn),
+    learn: stateFor(mode, learn),
     events: learn.events,
     starterFiles: learn.starterFiles,
     workspaceFiles: learn.workspaceFiles,
@@ -141,9 +149,30 @@ async function liveCoachInput(
 }
 
 /**
- * Logs the question to coach.jsonl, asks the provider, logs the answer. Never writes events.jsonl.
- * One question per session at a time; 409 while the session is active (except Learn), 429 after MAX_QUESTIONS.
- * An active Learn session gets the live request; once ended, the post-session one (same history).
+ * Logs an in-session question as a `coach_question` event (D55). Skipped silently when the session has ended
+ * or started ending since the question was read: the question still gets its answer, it is just not logged.
+ */
+async function logCoachQuestion(services: PracticeServices, sessionId: string, prompt: JuniorMessageView): Promise<void> {
+  const summary = await services.store.readSummary(sessionId);
+  if (summary.status !== 'active' || isRunning(services, endKey(sessionId))) return;
+  try {
+    await services.store.appendServer(
+      sessionId,
+      { type: 'coach_question', messageId: prompt.messageId, text: prompt.text },
+      services.now(),
+    );
+  } catch (err) {
+    if (!(err instanceof SessionClosedError)) throw err;
+  }
+}
+
+/**
+ * Logs the question to coach.jsonl, asks the provider, logs the answer. An in-session question (Learn or
+ * Practice, while active) is also logged to events.jsonl as `coach_question`, right after coach.jsonl; its
+ * own live request is built first, so its log does not include it. Post-session questions never touch
+ * events.jsonl.
+ * One question per session at a time; 409 while a Test session is active, 429 after MAX_QUESTIONS.
+ * An active Learn or Practice session gets the live request; once ended, the post-session one (same history).
  */
 export function sendCoachMessage(
   services: PracticeServices,
@@ -153,7 +182,7 @@ export function sendCoachMessage(
   const question = parseQuestion(body);
   return exclusive(services, coachKey(sessionId), 'A question to the coach is already in flight', async () => {
     const { store } = services;
-    const summary = await requireCoachAvailable(services, sessionId);
+    const { summary, live } = await requireCoachAvailable(services, sessionId);
     const messages = await store.readCoachMessages(sessionId);
     const asked = messages.filter((m) => m.role === 'user').length;
     if (asked >= MAX_QUESTIONS) {
@@ -163,11 +192,12 @@ export function sendCoachMessage(
     const n = asked + 1;
     const history = buildHistory(messages);
     const request =
-      summary.status === 'active'
-        ? buildLiveCoachRequest(await liveCoachInput(services, summary, history, question))
+      live !== null
+        ? buildLiveCoachRequest(await liveCoachInput(services, summary, live, history, question))
         : buildCoachRequest(await coachInput(services, summary, history, question));
     const prompt: JuniorMessageView = { messageId: `c${n}`, role: 'user', text: question, at: services.now().toISOString() };
     await store.appendCoachMessage(sessionId, prompt);
+    if (live !== null) await logCoachQuestion(services, sessionId, prompt);
 
     let result: CompletionResult;
     try {

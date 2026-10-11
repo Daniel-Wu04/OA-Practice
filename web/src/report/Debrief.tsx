@@ -1,6 +1,6 @@
 import type { LearnStateResponse } from '@lp/shared';
 import { PlaybookChecklist } from '../learn/GuidePanel';
-import { topicTitle } from '../learn/labels';
+import { bugLabel } from '../learn/labels';
 import styles from './ReportPage.module.css';
 
 const HINT_LEVELS = 3;
@@ -19,7 +19,7 @@ export function Debrief({ learn }: { learn: LearnStateResponse }) {
           <ul className={styles.debriefBugs}>
             {learn.scenarioBugs.map((bug) => (
               <li key={bug.bugId} className={styles.debriefBug} data-status={bug.status}>
-                <strong>{`Bug ${bug.number} · ${topicTitle(bug.topic)} — ${bug.status === 'fixed' ? 'Fixed ✓' : 'Not fixed'}`}</strong>
+                <strong>{bug.status === undefined ? bugLabel(bug) : `${bugLabel(bug)} — ${bug.status === 'fixed' ? 'Fixed ✓' : 'Not fixed'}`}</strong>
                 <span className={styles.muted}>{`hints used: ${bug.hints.length} of ${HINT_LEVELS}`}</span>
               </li>
             ))}

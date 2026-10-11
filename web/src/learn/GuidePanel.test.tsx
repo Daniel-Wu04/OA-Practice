@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LearnStateResponse, OpenHintRequest, OpenHintResponse } from '@lp/shared';
 import { deferred, mockFetch } from '../routes/testUtils';
 import type { Reply } from '../routes/testUtils';
-import { GuidePanel, PlaybookChecklist } from './GuidePanel';
-import { HINT_TEXTS, makeLearnState, makePlaybook, makeScenarioBug } from './testData';
+import { GuidePanel, PlaybookChecklist, ScenarioBugList } from './GuidePanel';
+import { HINT_TEXTS, makeLearnState, makePlaybook, makePracticeBug, makeScenarioBug } from './testData';
 import { useLearnState } from './useLearnState';
 
 afterEach(() => {
@@ -143,6 +143,57 @@ describe('GuidePanel bugs to find', () => {
     const second = screen.getAllByRole('listitem').find((li) => li.textContent?.includes('Bug 2'))!;
     await userEvent.click(within(second).getByRole('button', { name: 'Show a nudge' }));
     expect(onOpenHint).toHaveBeenCalledExactlyOnceWith({ target: 'scenario', bugId: 'b' });
+  });
+});
+
+describe('ScenarioBugList', () => {
+  function renderList(bugs: Parameters<typeof ScenarioBugList>[0]['bugs']) {
+    const onOpenHint = vi.fn<(body: OpenHintRequest) => Promise<unknown>>().mockResolvedValue(undefined);
+    render(<ScenarioBugList bugs={bugs} onOpenHint={onOpenHint} />);
+    return { onOpenHint };
+  }
+
+  it('labels a bug "Bug N · Topic" when the topic is present, with its status chip', () => {
+    renderList([makeScenarioBug({ number: 3, topic: 'async', status: 'fixed' })]);
+    const bug = screen.getByRole('listitem');
+    expect(bug.querySelector('strong')).toHaveTextContent('Bug 3 · Async');
+    expect(bug).toHaveTextContent('Fixed ✓');
+    expect(bug).toHaveAttribute('data-status', 'fixed');
+  });
+
+  it('labels a bug just "Bug N" with no chip when topic and status are absent', () => {
+    renderList([makePracticeBug({ number: 2 })]);
+    const bug = screen.getByRole('listitem');
+    expect(bug.querySelector('strong')?.textContent).toBe('Bug 2');
+    expect(bug).not.toHaveAttribute('data-status');
+    expect(bug).not.toHaveTextContent(/Open|Fixed|Checked when you submit/);
+  });
+
+  it('shows a topic without a status, and a status without a topic, independently', () => {
+    renderList([makePracticeBug({ number: 1, topic: 'boundaries' }), makePracticeBug({ bugId: 'bug-2', number: 2, status: 'open' })]);
+    const [first, second] = screen.getAllByRole('listitem');
+    expect(first!.querySelector('strong')?.textContent).toBe('Bug 1 · Boundaries');
+    expect(first).not.toHaveTextContent('Open');
+    expect(second!.querySelector('strong')?.textContent).toBe('Bug 2');
+    expect(second).toHaveTextContent('Open');
+  });
+
+  it('always sends the scenario target with the bug id', async () => {
+    const { onOpenHint } = renderList([makePracticeBug({ bugId: 'bug-7', number: 7 })]);
+    await userEvent.click(screen.getByRole('button', { name: 'Show a nudge' }));
+    expect(onOpenHint).toHaveBeenCalledExactlyOnceWith({ target: 'scenario', bugId: 'bug-7' });
+  });
+
+  it('shows the message when opening fails and clears it on the next try', async () => {
+    const onOpenHint = vi
+      .fn<(body: OpenHintRequest) => Promise<unknown>>()
+      .mockRejectedValueOnce(new Error('All hints are already open'))
+      .mockResolvedValue(undefined);
+    render(<ScenarioBugList bugs={[makePracticeBug()]} onOpenHint={onOpenHint} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Show a nudge' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('All hints are already open');
+    await userEvent.click(screen.getByRole('button', { name: 'Show a nudge' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
 

@@ -9,6 +9,7 @@ You receive, in tagged sections:
 - <log>: the session log, one event per line, starting with `#<seq> <mm:ss>`.
 - <final_diff> and <reference_diff>: what the candidate changed, and what the reference fix changed.
 - <explain_check>: code blocks from the assistant the candidate kept, with the candidate's own explanation of each.
+- <help_used> (Practice sessions only): the hints the candidate opened, per bug and level, and the questions they asked the in-session coach, each with its time.
 
 How to score:
 1. For each dimension give a score from 1 to 4 using the rubric's strong and weak signals: 1 = weak signals dominate, 2 = mixed, 3 = consistent strong signals (the pass bar), 4 = strong plus at least one standout moment.
@@ -20,7 +21,8 @@ How to score:
 7. Moments: 2 to 6 specific turning points, each with a seq. Mark strengths and things to improve; each "improve" says concretely what to do differently next time.
 8. A `final` test run is made automatically when the session ends. Never count it as the candidate running tests, and don't say they saw its results during the session.
 9. In this app the candidate runs tests only with the **Run tests** button (no terminal). Say "run the tests", never `npm test`.
-10. Summary: two or three plain sentences a candidate can act on.
+10. Practice sessions (a <help_used> section is present): grade the work exactly as you would without help; never lower a score because hints were opened or the coach was asked. The summary must name the help used (which bugs, how far up the hint ladder, how many coach questions), so the candidate can see how much of the result was unaided.
+11. Summary: two or three plain sentences a candidate can act on.
 
 Output only one JSON object, no prose before or after, matching exactly:
 {

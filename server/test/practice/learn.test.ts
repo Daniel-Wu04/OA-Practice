@@ -362,7 +362,7 @@ describe('GET /api/learn/:sessionId', () => {
     const id = (await createSession(test.app)).summary.sessionId;
     const res = await request(test.app).get(`/api/learn/${id}`);
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({ error: 'Not a Learn session.' });
+    expect(res.body).toEqual({ error: 'Hints are only available in Learn and Practice sessions.' });
 
     const summary = await test.services.store.readSummary(id);
     const { mode: _mode, ...oldSettings } = summary.settings;
@@ -461,7 +461,7 @@ describe('POST /api/learn/:sessionId/hints', () => {
     const testId = (await createSession(test.app)).summary.sessionId;
     const notLearn = await request(test.app).post(`/api/learn/${testId}/hints`).send({ target: 'scenario', bugId: 'bug-1' });
     expect(notLearn.status).toBe(409);
-    expect(notLearn.body).toEqual({ error: 'Not a Learn session.' });
+    expect(notLearn.body).toEqual({ error: 'Hints are only available in Learn and Practice sessions.' });
 
     const id = await learnSession(test);
     expect((await request(test.app).post(`/api/sessions/${id}/end`).send({ reason: 'abandoned' })).status).toBe(200);

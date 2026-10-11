@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AnswerKey, ExplainBlock, GraderReport, RevealedFlaw, SessionSummary } from '@lp/shared';
 import type { ReportPageProps } from '../contracts';
 import { ReportPage } from './ReportPage';
-import { makeLearnState, makePlaybook, makeScenarioBug } from '../learn/testData';
+import { makeLearnState, makePlaybook, makePracticeBug, makeScenarioBug } from '../learn/testData';
 import { formatDateTime, formatOutcome } from './format';
 import { strong, weak } from './testData';
 
@@ -489,6 +489,56 @@ describe('ReportPage Learn debrief', () => {
     expect(screen.getByText(NOT_GRADED)).toBeInTheDocument();
     expect(screen.queryByText('Not graded yet.')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Grade/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('ReportPage Learn debrief without topic or status', () => {
+  it('renders a bug without its topic or its fixed state when the server leaves them out', () => {
+    renderReport(strong, {
+      learn: makeLearnState({ scenarioBugs: [makePracticeBug({ hints: [{ level: 1, text: 'A nudge.' }] })] }),
+    });
+    const bug = within(screen.getByRole('region', { name: 'Debrief' }))
+      .getAllByRole('listitem')
+      .find((li) => li.textContent?.includes('Bug 1'))!;
+    expect(bug.querySelector('strong')?.textContent).toBe('Bug 1');
+    expect(bug).toHaveTextContent('hints used: 1 of 3');
+    expect(bug).not.toHaveAttribute('data-status');
+  });
+});
+
+describe('ReportPage Help used (Practice)', () => {
+  const practice = {
+    scenarioBugs: [
+      makeScenarioBug({ status: 'fixed', hints: [{ level: 1, text: 'A nudge.' }] }),
+      makeScenarioBug({ bugId: 'bug-2', number: 2, topic: 'boundaries', status: 'open' }),
+    ],
+    coachQuestions: [{ messageId: 'c1', text: 'What does this error mean?', t: 65_000 }],
+  };
+
+  it('shows a Help used section with the hints and coach questions when practice data is present', () => {
+    renderReport(strong, { practice });
+    const help = within(screen.getByRole('region', { name: 'Help used' }));
+    expect(help.getByText('Bug 1 · Validation & guards — Nudge')).toBeInTheDocument();
+    expect(help.getByText('Bug 2 · Boundaries — no hints')).toBeInTheDocument();
+    expect(help.getByText('1:05 — What does this error mean?')).toBeInTheDocument();
+  });
+
+  it('sits where the Learn debrief does: right after the header and before the planted bugs', () => {
+    renderReport(strong, { practice });
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings.slice(0, 2)).toEqual(['Help used', 'Planted bugs']);
+  });
+
+  it('has no Help used section without practice data', () => {
+    renderReport(strong);
+    expect(screen.queryByRole('region', { name: 'Help used' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Help used' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the outcome headline and the grading UI, since Practice is graded', () => {
+    renderReport(strong, { practice, onGrade: vi.fn() });
+    expect(screen.getByText(formatOutcome(strong.summary.outcome))).toBeInTheDocument();
+    expect(screen.queryByText(/aren't graded/)).not.toBeInTheDocument();
   });
 });
 

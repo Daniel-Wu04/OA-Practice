@@ -114,6 +114,7 @@ export function ReportRoute({ sessionId }: { sessionId: string }) {
         revealedFlaws={report.revealedFlaws}
         answerKey={report.answerKey}
         learn={report.learn}
+        practice={report.practice}
       />
       {coach.state.status === 'ready' && (
         <CoachPanel

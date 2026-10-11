@@ -1,7 +1,13 @@
-import type { ClientEvent, ExplainBlock, ReportResponse, SessionSummary } from '@lp/shared';
+import type { ClientEvent, ExplainBlock, PracticeHelpView, ReportResponse, SessionSummary } from '@lp/shared';
 import { badRequest, conflict, isRecord } from './errors';
 import { explainBlocksFor } from './explain';
-import { computeLearnState, readScenarioHints } from './learn';
+import {
+  coachQuestionEvents,
+  computeLearnState,
+  computePracticeState,
+  readScenarioHints,
+  type LearnStateInput,
+} from './learn';
 import { buildMetricsInput } from './metricsInput';
 import { answerKeyFor, revealedFlawsFor } from './reveal';
 import { loadScenarioById, readNotes } from './scenario';
@@ -16,16 +22,25 @@ async function requireEnded(services: PracticeServices, sessionId: string): Prom
   return summary;
 }
 
+/** Every scenario bug with topic, final-run status and the levels opened, and every in-session coach question. */
+function practiceHelp(ended: LearnStateInput): PracticeHelpView {
+  return {
+    scenarioBugs: computePracticeState(ended).scenarioBugs,
+    coachQuestions: coachQuestionEvents(ended.events).map(({ messageId, text, t }) => ({ messageId, text, t })),
+  };
+}
+
 async function buildReport(
   services: PracticeServices,
   summary: SessionSummary,
 ): Promise<{ report: ReportResponse; blocks: Map<string, ExplainBlock> }> {
   const scenario = await loadScenarioById(services.scenariosDir, summary.scenarioId);
-  const learn = sessionMode(summary) === 'learn';
+  const mode = sessionMode(summary);
+  const learn = mode === 'learn';
   const [input, notes, hints] = await Promise.all([
     buildMetricsInput(services, summary.sessionId, scenario),
     readNotes(scenario),
-    learn ? readScenarioHints(scenario) : null,
+    mode === 'test' ? null : readScenarioHints(scenario),
   ]);
   const explainBlocks = explainBlocksFor(summary.profile, input);
   // Learn sessions (D36) and sessions left with Leave session (D37) are never graded.
@@ -40,18 +55,19 @@ async function buildReport(
     revealedFlaws: revealedFlawsFor(summary, input),
     answerKey: answerKeyFor(notes, input),
   };
-  if (learn) {
-    // The debrief: the workspace is as the session left it, and the final run (if any) judges the scenario bugs.
-    report.learn = computeLearnState({
-      events: input.events,
-      manifest: input.manifest,
-      hints,
-      flaws: input.flaws,
-      workspaceFiles: input.finalFiles,
-      starterFiles: input.starterFiles,
-      mode: 'final',
-    });
-  }
+  // The workspace is as the session left it, and the final run (if any) judges the scenario bugs.
+  const ended: LearnStateInput = {
+    events: input.events,
+    manifest: input.manifest,
+    hints,
+    flaws: input.flaws,
+    workspaceFiles: input.finalFiles,
+    starterFiles: input.starterFiles,
+    mode: 'final',
+  };
+  // Learn: the debrief (D36). Practice: the help used (D44).
+  if (learn) report.learn = computeLearnState(ended);
+  if (mode === 'practice') report.practice = practiceHelp(ended);
   return { report, blocks: new Map(explainBlocks.map((block) => [block.blockId, block])) };
 }
 

@@ -17,7 +17,7 @@ import {
 import { useEventQueue } from '../hooks/useEventQueue';
 import { useResource } from '../hooks/useResource';
 import { JuniorPanel } from '../junior';
-import { GuidePanel, coachModelLabel, useCoachChat, useLearnState } from '../learn';
+import { GuidePanel, HintsPanel, coachModelLabel, useCoachChat, useLearnState } from '../learn';
 import { CoachPanel } from '../report';
 import { NotesPanel, TaskPanel, TestPanel, Timer } from '../session';
 import { LoadError, Loading, NotFound } from '../ui/LoadState';
@@ -39,13 +39,21 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'tests', label: 'Tests' },
 ];
 
-/** The right-hand column in Learn mode. */
-type SideTab = 'guide' | 'junior' | 'coach';
-const SIDE_TABS: { id: SideTab; label: string }[] = [
+/** The right-hand column in Learn mode (Guide first) and Practice mode (Junior first, Hints in the middle). */
+type SideTab = 'guide' | 'hints' | 'junior' | 'coach';
+type SideTabDef = { id: SideTab; label: string };
+const LEARN_SIDE_TABS: SideTabDef[] = [
   { id: 'guide', label: 'Guide' },
   { id: 'junior', label: 'Junior' },
   { id: 'coach', label: 'Coach' },
 ];
+const PRACTICE_SIDE_TABS: SideTabDef[] = [
+  { id: 'junior', label: 'Junior' },
+  { id: 'hints', label: 'Hints' },
+  { id: 'coach', label: 'Coach' },
+];
+const LEARN_SIDE_LABEL = 'Guide, Junior AI and Coach';
+const PRACTICE_SIDE_LABEL = 'Junior AI, Hints and Coach';
 
 const COACH_SUGGESTIONS = [
   'What should I do next?',
@@ -53,6 +61,7 @@ const COACH_SUGGESTIONS = [
   'What does this error mean?',
 ];
 const LEAVE_PROMPT = "Leave this session? It ends now and won't be graded.";
+const TIME_UP_MESSAGE = "Time's up — keep going or submit";
 
 function stageInfo(view: SessionView): StageInfo | undefined {
   const stages = view.manifest.stages;
@@ -107,7 +116,9 @@ function SessionScreen({
   const [applyRequest, setApplyRequest] = useState<ApplyRequest | null>(null);
   const [lastResult, setLastResult] = useState<TestRunResult | null>(null);
   const [tab, setTab] = useState<Tab>('task');
-  const [sideTab, setSideTab] = useState<SideTab>('guide');
+  const [sideTab, setSideTab] = useState<SideTab>(initialView.summary.settings.mode === 'learn' ? 'guide' : 'junior');
+  // Practice only: the deadline passed. The timer never ends a Practice session (D41).
+  const [timeUp, setTimeUp] = useState(false);
   const [ending, setEnding] = useState(false);
   const [endingReason, setEndingReason] = useState<'submitted' | 'timeout' | 'abandoned'>('submitted');
   const endingRef = useRef(false);
@@ -121,9 +132,13 @@ function SessionScreen({
   const stage = stageInfo(view);
   const aiBlocks = useMemo(() => aiBlocksOf(messages), [messages]);
   const summary = view.summary;
-  const isLearn = summary.settings.mode === 'learn';
-  const learn = useLearnState(sessionId, isLearn);
-  const coach = useCoachChat(sessionId, isLearn, toast);
+  const mode = summary.settings.mode ?? 'test';
+  const isLearn = mode === 'learn';
+  const isPractice = mode === 'practice';
+  const sideTabs = isLearn ? LEARN_SIDE_TABS : PRACTICE_SIDE_TABS;
+  const sideLabel = isLearn ? LEARN_SIDE_LABEL : PRACTICE_SIDE_LABEL;
+  const learn = useLearnState(sessionId, isLearn || isPractice);
+  const coach = useCoachChat(sessionId, isLearn || isPractice, toast);
 
   /** The ordering guarantee: edits and buffered events reach the server before the action they precede. */
   async function beforeServerAction(): Promise<void> {
@@ -157,9 +172,9 @@ function SessionScreen({
     }
   }
 
-  /** Learn mode: re-read the guide once the server has the events that changed it. A no-op in other modes. */
+  /** Learn and Practice: re-read the guide or hints once the server has the events that changed them. A no-op in Test. */
   async function refreshLearn() {
-    if (!isLearn) return;
+    if (!isLearn && !isPractice) return;
     // The playbook is computed from the server's log, so let buffered events (notes, applies) land first.
     await queue.flush().catch(() => {});
     await learn.refresh();
@@ -287,9 +302,9 @@ function SessionScreen({
   function onSideTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
-    const index = SIDE_TABS.findIndex(({ id }) => id === sideTab);
+    const index = sideTabs.findIndex(({ id }) => id === sideTab);
     const step = event.key === 'ArrowRight' ? 1 : -1;
-    const next = SIDE_TABS[(index + step + SIDE_TABS.length) % SIDE_TABS.length]!.id;
+    const next = sideTabs[(index + step + sideTabs.length) % sideTabs.length]!.id;
     setSideTab(next);
     document.getElementById(`${baseId}-side-tab-${next}`)?.focus();
   }
@@ -318,18 +333,76 @@ function SessionScreen({
     />
   );
 
+  const coachPanel = coach.messages ? (
+    <CoachPanel
+      embedded
+      messages={coach.messages}
+      sending={coach.asking}
+      modelLabel={coachModelLabel(coach.messages)}
+      suggestions={COACH_SUGGESTIONS}
+      onSend={(text) => void coach.ask(text)}
+    />
+  ) : coach.loadError !== null ? (
+    <p role="status" className="session-side-note">
+      Couldn&apos;t load the coach chat: {coach.loadError}{' '}
+      <button type="button" onClick={coach.reload}>
+        Retry
+      </button>
+    </p>
+  ) : (
+    <p role="status" className="session-side-note">
+      Loading the coach…
+    </p>
+  );
+
+  function sidePanel(id: SideTab) {
+    switch (id) {
+      case 'guide':
+        return (
+          <GuidePanel
+            state={learn.state}
+            refreshError={learn.error}
+            onOpenHint={learn.openHint}
+            onAskCoach={() => setSideTab('coach')}
+          />
+        );
+      case 'hints':
+        return (
+          <HintsPanel
+            state={learn.state}
+            refreshError={learn.error}
+            onOpenHint={learn.openHint}
+            onAskCoach={() => setSideTab('coach')}
+          />
+        );
+      case 'junior':
+        return juniorPanel;
+      case 'coach':
+        return coachPanel;
+    }
+  }
+
   return (
     <>
       <div className="session" inert={ending}>
         <div className="session-bar">
           <h2 className="session-title">{summary.scenarioTitle}</h2>
           {isLearn && <span className="session-pill">Learn mode</span>}
+          {isPractice && <span className="session-pill">Practice mode</span>}
           {stage && (
             <span className="session-stage">{`Stage ${stage.index + 1} of ${stage.total} · ${stage.title}`}</span>
           )}
           <span className="session-bar-spacer" />
           {summary.deadlineAt !== undefined && (
-            <Timer deadlineAt={summary.deadlineAt} onExpire={() => void end('timeout')} />
+            <Timer
+              deadlineAt={summary.deadlineAt}
+              onExpire={isPractice ? () => setTimeUp(true) : () => void end('timeout')}
+            />
+          )}
+          {isPractice && timeUp && (
+            <p role="status" className="session-timeup">
+              {TIME_UP_MESSAGE}
+            </p>
           )}
           <button type="button" className="session-run" disabled={ending || runningTests} onClick={runFromTopBar}>
             {runningTests ? 'Running…' : 'Run tests'}
@@ -357,11 +430,11 @@ function SessionScreen({
           />
         </section>
 
-        {isLearn ? (
-          <section className="session-panel session-junior" aria-label="Guide, Junior AI and Coach">
+        {isLearn || isPractice ? (
+          <section className="session-panel session-junior" aria-label={sideLabel}>
             <div className="session-side">
-              <div className="session-tabs" role="tablist" aria-label="Guide, Junior AI and Coach" onKeyDown={onSideTabKeyDown}>
-                {SIDE_TABS.map(({ id, label }) => (
+              <div className="session-tabs" role="tablist" aria-label={sideLabel} onKeyDown={onSideTabKeyDown}>
+                {sideTabs.map(({ id, label }) => (
                   <button
                     key={id}
                     type="button"
@@ -378,58 +451,18 @@ function SessionScreen({
                 ))}
               </div>
               {/* All three panels stay mounted so switching tabs keeps their state. */}
-              <div
-                role="tabpanel"
-                id={`${baseId}-side-panel-guide`}
-                aria-labelledby={`${baseId}-side-tab-guide`}
-                className="session-sidepanel"
-                hidden={sideTab !== 'guide'}
-              >
-                <GuidePanel
-                  state={learn.state}
-                  refreshError={learn.error}
-                  onOpenHint={learn.openHint}
-                  onAskCoach={() => setSideTab('coach')}
-                />
-              </div>
-              <div
-                role="tabpanel"
-                id={`${baseId}-side-panel-junior`}
-                aria-labelledby={`${baseId}-side-tab-junior`}
-                className="session-sidepanel"
-                hidden={sideTab !== 'junior'}
-              >
-                {juniorPanel}
-              </div>
-              <div
-                role="tabpanel"
-                id={`${baseId}-side-panel-coach`}
-                aria-labelledby={`${baseId}-side-tab-coach`}
-                className="session-sidepanel"
-                hidden={sideTab !== 'coach'}
-              >
-                {coach.messages ? (
-                  <CoachPanel
-                    embedded
-                    messages={coach.messages}
-                    sending={coach.asking}
-                    modelLabel={coachModelLabel(coach.messages)}
-                    suggestions={COACH_SUGGESTIONS}
-                    onSend={(text) => void coach.ask(text)}
-                  />
-                ) : coach.loadError !== null ? (
-                  <p role="status" className="session-side-note">
-                    Couldn&apos;t load the coach chat: {coach.loadError}{' '}
-                    <button type="button" onClick={coach.reload}>
-                      Retry
-                    </button>
-                  </p>
-                ) : (
-                  <p role="status" className="session-side-note">
-                    Loading the coach…
-                  </p>
-                )}
-              </div>
+              {sideTabs.map(({ id }) => (
+                <div
+                  key={id}
+                  role="tabpanel"
+                  id={`${baseId}-side-panel-${id}`}
+                  aria-labelledby={`${baseId}-side-tab-${id}`}
+                  className="session-sidepanel"
+                  hidden={sideTab !== id}
+                >
+                  {sidePanel(id)}
+                </div>
+              ))}
             </div>
           </section>
         ) : (

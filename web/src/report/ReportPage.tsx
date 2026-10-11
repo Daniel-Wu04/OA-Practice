@@ -4,6 +4,7 @@ import { AnswerKey } from './AnswerKey';
 import { Debrief } from './Debrief';
 import { ExplainCheck } from './ExplainCheck';
 import { GraderSection } from './GraderSection';
+import { HelpUsed } from './HelpUsed';
 import { MetricsTable } from './MetricsTable';
 import { PlantedBugs } from './PlantedBugs';
 import { formatDateTime, formatOutcome } from './format';
@@ -34,6 +35,7 @@ export function ReportPage({
   revealedFlaws,
   answerKey,
   learn,
+  practice,
 }: ReportPageProps) {
   const debriefId = useId();
   const flawsId = useId();
@@ -62,6 +64,8 @@ export function ReportPage({
           <Debrief learn={learn} />
         </section>
       )}
+
+      {practice && <HelpUsed help={practice} />}
 
       {showFlaws && (
         <section aria-labelledby={flawsId}>

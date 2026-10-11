@@ -136,6 +136,13 @@ a {
   flex: 1;
 }
 
+/* Practice mode: shown once the deadline has passed; it never ends the session. */
+.session-timeup {
+  flex: none;
+  margin: 0;
+  color: var(--danger);
+}
+
 .session-submit {
   flex: none;
   padding: 4px 16px;

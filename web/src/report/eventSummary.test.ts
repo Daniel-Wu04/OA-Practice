@@ -15,3 +15,18 @@ describe('summarizeEvent hint_open', () => {
     expect(summarizeEvent(event)).toBe('Opened hint 3 for the planted bug');
   });
 });
+
+describe('summarizeEvent coach_question', () => {
+  it('quotes the question', () => {
+    const event: SessionEvent = { ...base, type: 'coach_question', messageId: 'c1', text: 'What does this error mean?' };
+    expect(summarizeEvent(event)).toBe('Coach question: What does this error mean?');
+  });
+
+  it('cuts a long question to one line', () => {
+    const event: SessionEvent = { ...base, type: 'coach_question', messageId: 'c2', text: `Why\n${'x'.repeat(200)}` };
+    const line = summarizeEvent(event);
+    expect(line.startsWith('Coach question: Why xxx')).toBe(true);
+    expect(line.endsWith('…')).toBe(true);
+    expect(line).not.toContain('\n');
+  });
+});

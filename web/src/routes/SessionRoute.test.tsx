@@ -2,7 +2,15 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientEvent, HintView, JuniorMessageView, OpenHintRequest, SessionView } from '@lp/shared';
-import { HINT_TEXTS, makeLearnState, makePlantedBug, makePlaybook, makeScenarioBug } from '../learn/testData';
+import {
+  HINT_TEXTS,
+  makeLearnState,
+  makePlantedBug,
+  makePlaybook,
+  makePracticeBug,
+  makePracticeState,
+  makeScenarioBug,
+} from '../learn/testData';
 import SessionRoute, { EVENTS_DROPPED_MESSAGE, SAVE_FAILED_MESSAGE } from './SessionRoute';
 import {
   SESSION_ID,
@@ -962,6 +970,270 @@ describe('SessionRoute Learn mode', () => {
       table[`GET ${COACH}`] = { body: [] };
       await user.click(screen.getByRole('button', { name: 'Retry' }));
       expect(await screen.findByRole('textbox', { name: 'Ask the coach' })).toBeInTheDocument();
+    });
+  });
+});
+
+describe('SessionRoute Practice mode', () => {
+  const LEARN = `/api/learn/${SESSION_ID}`;
+  const COACH = `/api/coach/${SESSION_ID}/messages`;
+  const TIME_UP = "Time's up — keep going or submit";
+
+  const practiceView = (deadlineAt?: string): SessionView =>
+    makeView({
+      summary: makeSummary({
+        settings: { juniorModel: 'fake-junior', unreliable: true, flawRate: 0.25, mode: 'practice' },
+        ...(deadlineAt === undefined ? {} : { deadlineAt }),
+      }),
+    });
+
+  const coachReply: JuniorMessageView = {
+    messageId: 'c1',
+    role: 'assistant',
+    at: '2026-10-10T09:02:00.000Z',
+    text: 'Start by running the tests.',
+    model: 'fake-coach',
+  };
+
+  async function setupPractice(overrides: Record<string, Handler> = {}, { hasBugs = true } = {}) {
+    const fetch = mockFetch(
+      routes({
+        [`GET ${BASE}`]: { body: practiceView() },
+        [`GET ${LEARN}`]: { body: makePracticeState() },
+        [`GET ${COACH}`]: { body: [] },
+        [`POST ${COACH}`]: ({ body }) => ({
+          body: {
+            prompt: { messageId: 'cu1', role: 'user', at: '2026-10-10T09:03:00.000Z', text: (body as { text: string }).text },
+            response: coachReply,
+          },
+        }),
+        ...overrides,
+      }),
+    );
+    const user = userEvent.setup();
+    render(<SessionRoute sessionId={SESSION_ID} />);
+    await screen.findByRole('button', { name: 'Submit' });
+    // The Hints tab is hidden at first, so look it up with { hidden: true }.
+    if (hasBugs) await screen.findByRole('heading', { name: 'Bugs to find', hidden: true });
+    else await screen.findByText('This scenario has no hints.'); // (findByText also sees hidden panels)
+    callLog.length = 0;
+    const baseline = fetch.callsTo('GET', LEARN).length;
+    return { ...fetch, user, learnReads: () => fetch.callsTo('GET', LEARN).length - baseline };
+  }
+
+  const sideTab = (name: string) => screen.getByRole('tab', { name });
+  const panelOf = (name: string) => document.getElementById(sideTab(name).getAttribute('aria-controls')!)!;
+
+  describe('layout', () => {
+    it('shows the Practice mode pill, the timer, and Junior | Hints | Coach tabs with Junior first', async () => {
+      await setupPractice();
+      expect(screen.getByText('Practice mode', { selector: '.session-bar *' })).toBeInTheDocument();
+      expect(screen.queryByText('Learn mode')).not.toBeInTheDocument();
+      expect(screen.getByRole('timer')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Leave' })).toBeInTheDocument();
+
+      const tabs = within(screen.getByRole('tablist', { name: 'Junior AI, Hints and Coach' })).getAllByRole('tab');
+      expect(tabs.map((tab) => tab.textContent)).toEqual(['Junior', 'Hints', 'Coach']);
+      expect(sideTab('Junior')).toHaveAttribute('aria-selected', 'true');
+      expect(sideTab('Hints')).toHaveAttribute('aria-selected', 'false');
+      expect(sideTab('Coach')).toHaveAttribute('aria-selected', 'false');
+      expect(screen.queryByRole('tab', { name: 'Guide' })).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Message the junior AI')).toBeVisible();
+    });
+
+    it('keeps all three panels mounted and hides the ones that are not selected', async () => {
+      const { user } = await setupPractice();
+      expect(panelOf('Junior')).not.toHaveAttribute('hidden');
+      expect(panelOf('Hints')).toHaveAttribute('hidden');
+      expect(panelOf('Coach')).toHaveAttribute('hidden');
+
+      await user.click(sideTab('Hints'));
+      expect(panelOf('Junior')).toHaveAttribute('hidden');
+      expect(panelOf('Hints')).not.toHaveAttribute('hidden');
+      expect(screen.getByRole('heading', { name: 'Bugs to find' })).toBeVisible();
+    });
+
+    it('moves between the side tabs with the arrow keys in tab order', async () => {
+      const { user } = await setupPractice();
+      sideTab('Junior').focus();
+      await user.keyboard('{ArrowRight}');
+      expect(sideTab('Hints')).toHaveAttribute('aria-selected', 'true');
+      expect(sideTab('Hints')).toHaveFocus();
+      await user.keyboard('{ArrowRight}');
+      expect(sideTab('Coach')).toHaveAttribute('aria-selected', 'true');
+      await user.keyboard('{ArrowRight}');
+      expect(sideTab('Junior')).toHaveAttribute('aria-selected', 'true');
+      await user.keyboard('{ArrowLeft}');
+      expect(sideTab('Coach')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('loads the learn state and the coach history once on mount', async () => {
+      const { callsTo } = await setupPractice();
+      expect(callsTo('GET', LEARN)).toHaveLength(1);
+      expect(callsTo('GET', COACH)).toHaveLength(1);
+    });
+
+    it('refreshes the hints after a test run finishes', async () => {
+      const { user, learnReads, routes: table } = await setupPractice();
+      table[`GET ${LEARN}`] = { body: makePracticeState([makePracticeBug(), makePracticeBug({ bugId: 'bug-2', number: 2 }), makePracticeBug({ bugId: 'bug-3', number: 3 })]) };
+      await user.click(barRunButton());
+      expect(await screen.findByText('Bug 3', { selector: 'strong' })).toBeInTheDocument();
+      expect(learnReads()).toBe(1);
+    });
+  });
+
+  describe('hints', () => {
+    it('lists Bug 1… with no topic and no status, and nothing from the Learn playbook', async () => {
+      const { user } = await setupPractice();
+      await user.click(sideTab('Hints'));
+      const bugs = within(screen.getByRole('region', { name: 'Bugs to find' })).getAllByRole('listitem');
+      expect(bugs.map((li) => li.querySelector('strong')?.textContent)).toEqual(['Bug 1', 'Bug 2']);
+      expect(bugs[0]).not.toHaveAttribute('data-status');
+      expect(screen.getByText("Hints are recorded and shown to the grader. Using them won't lower your score.")).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: /Playbook/ })).not.toBeInTheDocument();
+    });
+
+    it('opens a level through the API and shows it from the response state', async () => {
+      const opened = makePracticeState([
+        makePracticeBug({ hints: [{ level: 1, text: HINT_TEXTS[1] }] }),
+        makePracticeBug({ bugId: 'bug-2', number: 2 }),
+      ]);
+      const { user, callsTo } = await setupPractice({
+        [`POST ${LEARN}/hints`]: { body: { hint: { level: 1, text: HINT_TEXTS[1] }, state: opened } },
+      });
+      await user.click(sideTab('Hints'));
+      const bug1 = screen.getAllByRole('listitem').find((li) => li.textContent?.includes('Bug 1'))!;
+      await user.click(within(bug1).getByRole('button', { name: 'Show a nudge' }));
+      expect(await screen.findByText(HINT_TEXTS[1])).toBeInTheDocument();
+      expect(callsTo('POST', `${LEARN}/hints`)[0]?.body).toEqual({ target: 'scenario', bugId: 'bug-1' } satisfies OpenHintRequest);
+      expect(screen.getByRole('button', { name: 'Show where to look' })).toBeEnabled();
+    });
+
+    it('shows the server message when opening a level fails', async () => {
+      const { user } = await setupPractice({ [`POST ${LEARN}/hints`]: { status: 409, body: { error: 'All hints are already open' } } });
+      await user.click(sideTab('Hints'));
+      await user.click(screen.getAllByRole('button', { name: 'Show a nudge' })[0]!);
+      expect(await screen.findByRole('alert')).toHaveTextContent('All hints are already open');
+    });
+
+    it('says so when the scenario has no hints', async () => {
+      const { user } = await setupPractice({ [`GET ${LEARN}`]: { body: makePracticeState([]) } }, { hasBugs: false });
+      await user.click(sideTab('Hints'));
+      expect(screen.getByText('This scenario has no hints.')).toBeVisible();
+      expect(screen.queryByRole('heading', { name: 'Bugs to find' })).not.toBeInTheDocument();
+    });
+
+    it('opens the Coach tab from the Ask the coach button', async () => {
+      const { user } = await setupPractice();
+      await user.click(sideTab('Hints'));
+      await user.click(screen.getByRole('button', { name: 'Ask the coach' }));
+      expect(sideTab('Coach')).toHaveAttribute('aria-selected', 'true');
+      expect(panelOf('Coach')).not.toHaveAttribute('hidden');
+    });
+  });
+
+  describe('coach', () => {
+    it('offers the in-session suggestions and sends one', async () => {
+      const { user, callsTo } = await setupPractice();
+      await user.click(sideTab('Coach'));
+      const list = await screen.findByRole('list', { name: 'Example questions' });
+      expect(within(list).getAllByRole('button').map((b) => b.textContent)).toEqual([
+        'What should I do next?',
+        'Explain the failing test in plain words.',
+        'What does this error mean?',
+      ]);
+      await user.click(within(list).getByRole('button', { name: 'What does this error mean?' }));
+      expect(await screen.findByText('Start by running the tests.')).toBeInTheDocument();
+      expect(callsTo('POST', COACH)[0]?.body).toEqual({ text: 'What does this error mean?' });
+    });
+
+    it('sends a typed question', async () => {
+      const { user, callsTo } = await setupPractice();
+      await user.click(sideTab('Coach'));
+      await user.type(await screen.findByRole('textbox', { name: 'Ask the coach' }), 'Is my plan okay?');
+      await user.click(within(screen.getByRole('region', { name: 'Coach chat' })).getByRole('button', { name: 'Send' }));
+      expect(await screen.findByText('Start by running the tests.')).toBeInTheDocument();
+      expect(callsTo('POST', COACH)[0]?.body).toEqual({ text: 'Is my plan okay?' });
+    });
+
+    it('toasts the server message when a question fails', async () => {
+      const { user } = await setupPractice({ [`POST ${COACH}`]: { status: 429, body: { error: 'Question limit reached' } } });
+      await user.click(sideTab('Coach'));
+      await user.click(await screen.findByRole('button', { name: 'What should I do next?' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Question limit reached');
+    });
+  });
+
+  describe('planted bugs', () => {
+    it('shows no planted-bug badge or planted hint button on the junior answers', async () => {
+      await setupPractice({ [`GET ${JUNIOR}`]: { body: [assistant] } });
+      expect(screen.getByRole('button', { name: 'Apply code block 1' })).toBeInTheDocument();
+      expect(screen.queryByText(/planted bug/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'What kind of bug?' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('timer', () => {
+    it('counts down without a message, then at zero shows the time-up line and never ends the session', async () => {
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const deadlineAt = new Date(Date.now() + 1500).toISOString();
+      const { callsTo } = await setupPractice({ [`GET ${BASE}`]: { body: practiceView(deadlineAt) } });
+      expect(screen.queryByText(TIME_UP)).not.toBeInTheDocument();
+
+      const message = await screen.findByText(TIME_UP, {}, { timeout: 4000 });
+      expect(message).toHaveAttribute('role', 'status');
+      expect(topBar().getByRole('timer')).toHaveTextContent('0:00');
+      expect(message.compareDocumentPosition(screen.getByRole('timer')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+      expect(topBar().getByText(TIME_UP)).toBe(message);
+
+      await act(async () => {});
+      expect(callsTo('POST', `${BASE}/end`)).toHaveLength(0);
+      expect(confirm).not.toHaveBeenCalled();
+      expect(window.location.hash).toBe('');
+      expect(screen.queryByRole('dialog', { name: 'Ending session' })).not.toBeInTheDocument();
+    });
+
+    it('shows the time-up line at once when the deadline had already passed, and does not end the session', async () => {
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const expired = new Date(Date.now() - 1000).toISOString();
+      const fetch = mockFetch(
+        routes({
+          [`GET ${BASE}`]: { body: practiceView(expired) },
+          [`GET /api/learn/${SESSION_ID}`]: { body: makePracticeState() },
+          [`GET /api/coach/${SESSION_ID}/messages`]: { body: [] },
+        }),
+      );
+      render(<SessionRoute sessionId={SESSION_ID} />);
+      expect(await screen.findByText(TIME_UP)).toHaveAttribute('role', 'status');
+
+      await act(async () => {});
+      expect(fetch.callsTo('POST', `${BASE}/end`)).toHaveLength(0);
+      expect(confirm).not.toHaveBeenCalled();
+      expect(window.location.hash).toBe('');
+      expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
+    });
+
+    it('still lets the candidate submit after time is up', async () => {
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const expired = new Date(Date.now() - 1000).toISOString();
+      const fetch = mockFetch(
+        routes({
+          [`GET ${BASE}`]: { body: practiceView(expired) },
+          [`GET /api/learn/${SESSION_ID}`]: { body: makePracticeState() },
+          [`GET /api/coach/${SESSION_ID}/messages`]: { body: [] },
+        }),
+      );
+      const user = userEvent.setup();
+      render(<SessionRoute sessionId={SESSION_ID} />);
+      await screen.findByText(TIME_UP);
+      await user.click(screen.getByRole('button', { name: 'Submit' }));
+      await waitFor(() => expect(window.location.hash).toBe(`#/report/${SESSION_ID}`));
+      expect(fetch.callsTo('POST', `${BASE}/end`).map((c) => c.body)).toEqual([{ reason: 'submitted' }]);
+    });
+
+    it('shows no time-up line in Test mode, where the timer ends the session instead', async () => {
+      await setup();
+      expect(screen.queryByText(TIME_UP)).not.toBeInTheDocument();
     });
   });
 });

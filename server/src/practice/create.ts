@@ -50,8 +50,9 @@ export function parseSettings(raw: unknown, defaults: SessionSettings = DEFAULT_
 }
 
 /**
- * The mode rules (PLAN.md D30, D31, D33): learning scenarios run only in Learn mode, which forces the
- * unreliable junior at LEARN_FLAW_RATE; practice scenarios run in Test mode (Practice mode arrives in L4).
+ * The mode rules (PLAN.md D30, D31, D33, D54): learning scenarios run only in Learn mode, which forces the
+ * unreliable junior at LEARN_FLAW_RATE; practice scenarios run in Practice or Test mode (Test by default),
+ * keeping the client's `unreliable` / `flawRate`.
  */
 function settingsForMode(settings: SessionSettings, kind: ScenarioKind): SessionSettings {
   if (kind === 'learning') {
@@ -59,8 +60,7 @@ function settingsForMode(settings: SessionSettings, kind: ScenarioKind): Session
     return { ...settings, mode: 'learn', unreliable: true, flawRate: LEARN_FLAW_RATE };
   }
   if (settings.mode === 'learn') throw badRequest('Learn mode needs a learning scenario.');
-  if (settings.mode === 'practice') throw badRequest('Practice mode is not available yet.');
-  return { ...settings, mode: 'test' };
+  return { ...settings, mode: settings.mode ?? 'test' };
 }
 
 export async function createSession(services: PracticeServices, body: unknown): Promise<CreateSessionResponse> {
@@ -88,7 +88,7 @@ export async function createSession(services: PracticeServices, body: unknown): 
     firstStageId: firstStage.id,
     settings,
     now: services.now(),
-    // Learn mode has no timer.
+    // Learn mode has no timer; Practice and Test have a deadline (only Test ends the session at it, D41).
     timed: settings.mode !== 'learn',
   });
   await createWorkspace(scenario, workspaceDir(services, summary.sessionId));

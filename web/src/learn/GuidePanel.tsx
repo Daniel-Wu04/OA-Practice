@@ -1,10 +1,10 @@
 import { useId, useState } from 'react';
 import type { LearnStateResponse, OpenHintRequest, PlaybookStep, ScenarioBugView } from '@lp/shared';
 import { errorMessage } from '../api';
-import { HINT_LEVEL_LABELS, SCENARIO_HINT_BUTTONS, nextHintLevel, topicTitle } from './labels';
+import { HINT_LEVEL_LABELS, SCENARIO_HINT_BUTTONS, bugLabel, nextHintLevel } from './labels';
 import styles from './GuidePanel.module.css';
 
-const STATUS_LABELS: Record<ScenarioBugView['status'], string> = {
+const STATUS_LABELS: Record<NonNullable<ScenarioBugView['status']>, string> = {
   open: 'Open',
   fixed: 'Fixed ✓',
   'checked-at-submit': 'Checked when you submit',
@@ -52,8 +52,10 @@ function BugItem({
   return (
     <li className={styles.bug} data-status={bug.status}>
       <div className={styles.bugHead}>
-        <strong>{`Bug ${bug.number} · ${topicTitle(bug.topic)}`}</strong>
-        <span className={`${styles.chip} ${styles[`chip-${bug.status}`]}`}>{STATUS_LABELS[bug.status]}</span>
+        <strong>{bugLabel(bug)}</strong>
+        {bug.status !== undefined && (
+          <span className={`${styles.chip} ${styles[`chip-${bug.status}`]}`}>{STATUS_LABELS[bug.status]}</span>
+        )}
       </div>
       {bug.hints.length > 0 && (
         <ol className={styles.hints} aria-label={`Hints for bug ${bug.number}`}>
@@ -79,23 +81,16 @@ function BugItem({
   );
 }
 
-export interface GuidePanelProps {
-  /** Null until the first load succeeds. */
-  state: LearnStateResponse | null;
-  /** Set when the latest refresh failed; `state` keeps the last good copy. */
-  refreshError: string | null;
+export interface ScenarioBugListProps {
+  bugs: ScenarioBugView[];
   /** Opens the next level for a scenario bug; rejects with the server's message on failure. */
   onOpenHint: (body: OpenHintRequest) => Promise<unknown>;
-  /** Switches to the Coach tab. */
-  onAskCoach: () => void;
 }
 
-/** The Learn mode Guide tab: the scenario's bugs and their hint ladders first, then the playbook. */
-export function GuidePanel({ state, refreshError, onOpenHint, onAskCoach }: GuidePanelProps) {
+/** The scenario's bugs with their hint ladders, shared by the Learn Guide and the Practice Hints tab. */
+export function ScenarioBugList({ bugs, onOpenHint }: ScenarioBugListProps) {
   const [pendingBugId, setPendingBugId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const playbookId = useId();
-  const bugsId = useId();
 
   async function openHint(bugId: string) {
     if (pendingBugId !== null) return;
@@ -109,6 +104,37 @@ export function GuidePanel({ state, refreshError, onOpenHint, onAskCoach }: Guid
       setPendingBugId(null);
     }
   }
+
+  return (
+    <ul className={styles.bugs}>
+      {bugs.map((bug) => (
+        <BugItem
+          key={bug.bugId}
+          bug={bug}
+          pending={pendingBugId === bug.bugId}
+          error={errors[bug.bugId]}
+          onOpen={() => void openHint(bug.bugId)}
+        />
+      ))}
+    </ul>
+  );
+}
+
+export interface GuidePanelProps {
+  /** Null until the first load succeeds. */
+  state: LearnStateResponse | null;
+  /** Set when the latest refresh failed; `state` keeps the last good copy. */
+  refreshError: string | null;
+  /** Opens the next level for a scenario bug; rejects with the server's message on failure. */
+  onOpenHint: (body: OpenHintRequest) => Promise<unknown>;
+  /** Switches to the Coach tab. */
+  onAskCoach: () => void;
+}
+
+/** The Learn mode Guide tab: the scenario's bugs and their hint ladders first, then the playbook. */
+export function GuidePanel({ state, refreshError, onOpenHint, onAskCoach }: GuidePanelProps) {
+  const playbookId = useId();
+  const bugsId = useId();
 
   const done = state?.playbook.filter((step) => step.done).length ?? 0;
 
@@ -132,17 +158,7 @@ export function GuidePanel({ state, refreshError, onOpenHint, onAskCoach }: Guid
               <h3 id={bugsId} className={styles.heading}>
                 Bugs to find
               </h3>
-              <ul className={styles.bugs}>
-                {state.scenarioBugs.map((bug) => (
-                  <BugItem
-                    key={bug.bugId}
-                    bug={bug}
-                    pending={pendingBugId === bug.bugId}
-                    error={errors[bug.bugId]}
-                    onOpen={() => void openHint(bug.bugId)}
-                  />
-                ))}
-              </ul>
+              <ScenarioBugList bugs={state.scenarioBugs} onOpenHint={onOpenHint} />
             </section>
           )}
 

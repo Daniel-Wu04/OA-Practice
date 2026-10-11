@@ -13,6 +13,8 @@ const PROFILE_LABELS: Record<ProfileId, string> = {
 };
 
 const RECENT_LIMIT = 5;
+const SCENARIOS_NOTE =
+  "Practice: the timer won't stop you, and hints and a coach are there on request (recorded, shown to the grader). Test: hard time limit, no help until you submit.";
 
 function ScenarioCard({
   scenario,
@@ -21,7 +23,7 @@ function ScenarioCard({
 }: {
   scenario: ScenarioListItem;
   starting: boolean;
-  onStart: () => void;
+  onStart: (mode: 'practice' | 'test') => void;
 }) {
   return (
     <li className={cx(styles.card, !scenario.valid && styles.invalid)} data-valid={scenario.valid}>
@@ -33,9 +35,19 @@ function ScenarioCard({
       <div className={styles.cardFoot}>
         <span className={styles.meta}>{scenario.timeLimitMinutes} min</span>
         {scenario.valid ? (
-          <button type="button" aria-label={`Start ${scenario.title}`} disabled={starting} onClick={onStart}>
-            Start
-          </button>
+          <div className={styles.actions}>
+            <button
+              type="button"
+              aria-label={`Practice ${scenario.title}`}
+              disabled={starting}
+              onClick={() => onStart('practice')}
+            >
+              Practice
+            </button>
+            <button type="button" aria-label={`Test ${scenario.title}`} disabled={starting} onClick={() => onStart('test')}>
+              Test
+            </button>
+          </div>
         ) : (
           <span className={styles.problem}>Unavailable: {scenario.problem ?? 'invalid scenario'}</span>
         )}
@@ -96,7 +108,7 @@ function RecentSessionRow({ session, onOpen }: { session: SessionSummary; onOpen
 }
 
 export function HomePage({ scenarios, sessions, starting, onStart, onOpenSession }: HomePageProps) {
-  const [unreliable, setUnreliable] = useState(false);
+  const [unreliable, setUnreliable] = useState(true);
   const learnId = useId();
   const scenariosId = useId();
   const recentId = useId();
@@ -127,6 +139,7 @@ export function HomePage({ scenarios, sessions, starting, onStart, onOpenSession
 
       <section aria-labelledby={scenariosId}>
         <h2 id={scenariosId}>Scenarios</h2>
+        <p className={styles.sectionNote}>{SCENARIOS_NOTE}</p>
         <fieldset className={styles.options}>
           <legend>Session options</legend>
           <label className={styles.checkbox}>
@@ -143,7 +156,7 @@ export function HomePage({ scenarios, sessions, starting, onStart, onOpenSession
                 key={scenario.id}
                 scenario={scenario}
                 starting={starting}
-                onStart={() => onStart(scenario.id, { unreliable })}
+                onStart={(mode) => onStart(scenario.id, { mode, unreliable })}
               />
             ))}
           </ul>

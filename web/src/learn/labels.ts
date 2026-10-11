@@ -1,11 +1,16 @@
 import { TOPICS } from '@lp/shared';
-import type { HintView, TopicId } from '@lp/shared';
+import type { HintView, ScenarioBugView, TopicId } from '@lp/shared';
 
 type HintLevel = HintView['level'];
 
 /** The roadmap title for a topic id (falls back to the id for one this build does not know). */
 export function topicTitle(id: TopicId): string {
   return TOPICS.find((topic) => topic.id === id)?.title ?? id;
+}
+
+/** "Bug 2 · Types & coercion", or just "Bug 2" while the topic is hidden (an active Practice session, D53). */
+export function bugLabel(bug: Pick<ScenarioBugView, 'number' | 'topic'>): string {
+  return bug.topic === undefined ? `Bug ${bug.number}` : `Bug ${bug.number} · ${topicTitle(bug.topic)}`;
 }
 
 export { HINT_LEVEL_LABELS } from '@lp/shared';

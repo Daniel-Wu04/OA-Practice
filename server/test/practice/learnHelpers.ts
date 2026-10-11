@@ -63,6 +63,19 @@ export async function addLearningToy(dataDir: string, id = 'toy-learn', hints: u
   return dir;
 }
 
+/**
+ * A practice copy of the toy (manifest `kind: 'practice'`, with topics like the real practice scenarios) and
+ * `hints.json` at the scenario root, for Practice mode's Hints tab (D42). The default toy has no hints.json.
+ */
+export async function addPracticeToy(dataDir: string, id = 'toy-practice', hints: unknown = LEARN_HINTS): Promise<string> {
+  const dir = await addToy(dataDir, id, (m) => {
+    m.kind = 'practice';
+    m.topics = LEARN_TOPICS;
+  });
+  await fs.writeFile(path.join(dir, 'hints.json'), `${JSON.stringify(hints, null, 2)}\n`);
+  return dir;
+}
+
 /** A completed run result; ids in `failing` fail, ids in `passing` pass. */
 export function runResult(passing: string[], failing: string[]): TestRunResult {
   const test = (id: string, status: 'passed' | 'failed') => ({
