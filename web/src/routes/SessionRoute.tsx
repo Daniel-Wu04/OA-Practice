@@ -33,10 +33,11 @@ const CONTEXT_NOTES: Record<ProfileId, string> = {
   'amazon-oa': 'Sees only the files you attach',
 };
 
-type Tab = 'task' | 'tests';
+type Tab = 'task' | 'tests' | 'notes';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'task', label: 'Task' },
   { id: 'tests', label: 'Tests' },
+  { id: 'notes', label: 'Notes' },
 ];
 
 /** The right-hand column in Learn mode (Guide first) and Practice mode (Junior first, Hints in the middle). */
@@ -125,6 +126,9 @@ function SessionScreen({
   const [runningTests, setRunningTests] = useState(false);
   const runningTestsRef = useRef(false);
   const workspaceRef = useRef<WorkspaceHandle>(null);
+  const noteInputRef = useRef<HTMLTextAreaElement>(null);
+  // Bumped by the header's "+ Note" button; the effect below focuses the textarea once the Notes tab is showing.
+  const [noteFocusRequest, setNoteFocusRequest] = useState(0);
   const { toasts, show: toast, dismiss } = useToasts();
   const queue = useEventQueue(sessionId, () => toast(EVENTS_DROPPED_MESSAGE));
   const baseId = useId();
@@ -139,6 +143,10 @@ function SessionScreen({
   const sideLabel = isLearn ? LEARN_SIDE_LABEL : PRACTICE_SIDE_LABEL;
   const learn = useLearnState(sessionId, isLearn || isPractice);
   const coach = useCoachChat(sessionId, isLearn || isPractice, toast);
+
+  useEffect(() => {
+    if (noteFocusRequest > 0) noteInputRef.current?.focus();
+  }, [noteFocusRequest]);
 
   /** The ordering guarantee: edits and buffered events reach the server before the action they precede. */
   async function beforeServerAction(): Promise<void> {
@@ -276,6 +284,11 @@ function SessionScreen({
     void refreshLearn();
   }
 
+  function openNotes() {
+    setTab('notes');
+    setNoteFocusRequest((count) => count + 1);
+  }
+
   async function saveWorkspaceFile(path: string, content: string) {
     try {
       await saveFile(sessionId, path, content);
@@ -294,7 +307,9 @@ function SessionScreen({
   function onTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
-    const next: Tab = tab === 'task' ? 'tests' : 'task';
+    const index = TABS.findIndex(({ id }) => id === tab);
+    const step = event.key === 'ArrowRight' ? 1 : -1;
+    const next = TABS[(index + step + TABS.length) % TABS.length]!.id;
     setTab(next);
     document.getElementById(`${baseId}-tab-${next}`)?.focus();
   }
@@ -404,6 +419,9 @@ function SessionScreen({
               {TIME_UP_MESSAGE}
             </p>
           )}
+          <button type="button" className="session-note" aria-label="Add a note" disabled={ending} onClick={openNotes}>
+            + Note
+          </button>
           <button type="button" className="session-run" disabled={ending || runningTests} onClick={runFromTopBar}>
             {runningTests ? 'Running…' : 'Run tests'}
           </button>
@@ -471,8 +489,8 @@ function SessionScreen({
           </section>
         )}
 
-        <section className="session-panel session-bottom" aria-label="Task and tests">
-          <div className="session-tabs" role="tablist" aria-label="Task and tests" onKeyDown={onTabKeyDown}>
+        <section className="session-panel session-bottom" aria-label="Task, tests and notes">
+          <div className="session-tabs" role="tablist" aria-label="Task, tests and notes" onKeyDown={onTabKeyDown}>
             {TABS.map(({ id, label }) => (
               <button
                 key={id}
@@ -489,7 +507,7 @@ function SessionScreen({
               </button>
             ))}
           </div>
-          {/* Both panels stay mounted so switching tabs keeps their state. */}
+          {/* All three panels stay mounted so switching tabs keeps their state. */}
           <div
             role="tabpanel"
             id={`${baseId}-panel-task`}
@@ -508,10 +526,15 @@ function SessionScreen({
           >
             <TestPanel onRun={runVisibleTests} lastResult={lastResult} disabled={runningTests} />
           </div>
-        </section>
-
-        <section className="session-panel session-notes" aria-label="Notes">
-          <NotesPanel notes={notes} startedAt={summary.startedAt} onAddNote={addNote} />
+          <div
+            role="tabpanel"
+            id={`${baseId}-panel-notes`}
+            aria-labelledby={`${baseId}-tab-notes`}
+            className="session-tabpanel"
+            hidden={tab !== 'notes'}
+          >
+            <NotesPanel notes={notes} startedAt={summary.startedAt} onAddNote={addNote} inputRef={noteInputRef} />
+          </div>
         </section>
       </div>
 

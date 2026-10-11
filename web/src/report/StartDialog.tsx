@@ -14,7 +14,7 @@ const MODES: { value: Mode; label: string; hint: string }[] = [
 ];
 
 /** The Start dialog for a practice scenario (D46, D57): Practice (pre-selected) or Test, the unreliable junior toggle, the time limit. */
-export function StartDialog({ scenario, starting, onStart, onCancel }: StartDialogProps) {
+export function StartDialog({ scenario, starting, error, onStart, onCancel }: StartDialogProps) {
   const [mode, setMode] = useState<Mode>('practice');
   const [unreliable, setUnreliable] = useState(true);
   const titleId = useId();
@@ -72,6 +72,11 @@ export function StartDialog({ scenario, starting, onStart, onCancel }: StartDial
           <input type="checkbox" checked={unreliable} onChange={(e) => setUnreliable(e.target.checked)} />
           Unreliable junior (plants subtle bugs in some answers)
         </label>
+        {error && (
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
+        )}
         <div className={styles.actions}>
           <button type="button" disabled={starting} onClick={() => onStart({ mode, unreliable })}>
             Start

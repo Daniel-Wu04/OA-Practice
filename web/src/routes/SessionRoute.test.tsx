@@ -83,9 +83,12 @@ async function setup(overrides: Record<string, Handler> = {}) {
 
 /** Two "Run tests" buttons exist: the one in the Tests tab's panel (found even when that tab is hidden) and the one in the top bar. */
 const tabRunButton = () =>
-  within(screen.getByRole('region', { name: 'Task and tests' })).getByRole('button', { name: 'Run tests', hidden: true });
+  within(screen.getByRole('region', { name: 'Task, tests and notes' })).getByRole('button', { name: 'Run tests', hidden: true });
 const topBar = () => within(document.querySelector<HTMLElement>('.session-bar')!);
 const barRunButton = () => topBar().getByRole('button', { name: 'Run tests' });
+/** The session grid's panels in DOM order (the notes live in a tab now, so they are not a panel of their own). */
+const panelLabels = () =>
+  Array.from(document.querySelectorAll('.session > section')).map((section) => section.getAttribute('aria-label'));
 
 /** The order of flushes and writes (GETs left out). */
 const actions = () => callLog.filter((entry) => !entry.startsWith('GET '));
@@ -113,7 +116,7 @@ describe('SessionRoute loading', () => {
     expect(screen.getByText('Toy: tasks API', { selector: '.session-bar h2' })).toBeInTheDocument();
     expect(screen.getByText('Stage 1 of 1 · Fix the API', { selector: '.session-stage' })).toBeInTheDocument();
     expect(screen.getByRole('timer')).toBeInTheDocument();
-    for (const name of ['Workspace', 'Junior AI', 'Task and tests', 'Notes']) {
+    for (const name of ['Workspace', 'Junior AI', 'Task, tests and notes']) {
       expect(screen.getByRole('region', { name })).toBeInTheDocument();
     }
     // Task tab first, with the task text and the stage.
@@ -213,6 +216,7 @@ describe('SessionRoute ordering guarantee', () => {
   it('Run tests: workspace flush, then buffered events, then the test run', async () => {
     const { user, calls } = await setup();
     // A note waits in the event queue, and the Workspace holds pending typing until it is flushed.
+    await user.click(screen.getByRole('tab', { name: 'Notes' }));
     await user.type(screen.getByLabelText('Think-aloud notes'), 'checking the 404 path');
     await user.click(screen.getByRole('button', { name: 'Add note' }));
     fakeWorkspace.pendingEvents = [fileEdit];
@@ -378,8 +382,10 @@ describe('SessionRoute tests panel', () => {
 describe('SessionRoute top-bar Run tests', () => {
   it('runs like the Tests tab: workspace flush, buffered events, then the test run, and shows the Tests tab', async () => {
     const { user, calls } = await setup();
+    await user.click(screen.getByRole('tab', { name: 'Notes' }));
     await user.type(screen.getByLabelText('Think-aloud notes'), 'checking the 404 path');
     await user.click(screen.getByRole('button', { name: 'Add note' }));
+    await user.click(screen.getByRole('tab', { name: 'Task' }));
     fakeWorkspace.pendingEvents = [fileEdit];
     expect(screen.getByRole('tab', { name: 'Task' })).toHaveAttribute('aria-selected', 'true');
 
@@ -480,6 +486,7 @@ describe('SessionRoute junior context note', () => {
 
 describe('SessionRoute when the server rejects logged activity', () => {
   async function addNote(user: ReturnType<typeof userEvent.setup>, text: string) {
+    await user.click(screen.getByRole('tab', { name: 'Notes' }));
     await user.type(screen.getByLabelText('Think-aloud notes'), text);
     await user.click(screen.getByRole('button', { name: 'Add note' }));
   }
@@ -555,6 +562,7 @@ describe('SessionRoute notes', () => {
   it('shows notes from the view plus new ones', async () => {
     const view = makeView({ notes: [{ at: makeSummary().startedAt, text: 'plan: read the tests' }] });
     const { user } = await setup({ [`GET ${BASE}`]: { body: view } });
+    await user.click(screen.getByRole('tab', { name: 'Notes' }));
     expect(screen.getByText('plan: read the tests')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Think-aloud notes'), 'second note');
     await user.click(screen.getByRole('button', { name: 'Add note' }));
@@ -563,6 +571,108 @@ describe('SessionRoute notes', () => {
       expect.stringContaining('plan: read the tests'),
       expect.stringContaining('second note'),
     ]);
+  });
+});
+
+describe('SessionRoute layout (D48)', () => {
+  const bottomTabs = () => within(screen.getByRole('tablist', { name: 'Task, tests and notes' })).getAllByRole('tab');
+  const notesTab = () => screen.getByRole('tab', { name: 'Notes' });
+  const notesBox = () => screen.getByLabelText('Think-aloud notes');
+  const addNoteButton = () => screen.getByRole('button', { name: 'Add a note' });
+
+  it('has Task | Tests | Notes below the workspace, Task first, and the arrow keys cycle through them', async () => {
+    const { user } = await setup();
+    expect(bottomTabs().map((tab) => tab.textContent)).toEqual(['Task', 'Tests', 'Notes']);
+    expect(bottomTabs().map((tab) => tab.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']);
+
+    screen.getByRole('tab', { name: 'Task' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'Tests' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Tests' })).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(notesTab()).toHaveAttribute('aria-selected', 'true');
+    expect(notesTab()).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'Task' })).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{ArrowLeft}');
+    expect(notesTab()).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('keeps the notes panel mounted, shows it only on the Notes tab and keeps a draft across tabs', async () => {
+    const { user } = await setup();
+    const panel = document.getElementById(notesTab().getAttribute('aria-controls')!)!;
+    expect(panel).toHaveAttribute('hidden');
+    expect(within(panel).getByLabelText('Think-aloud notes')).toBeInTheDocument();
+
+    await user.click(notesTab());
+    expect(panel).not.toHaveAttribute('hidden');
+    expect(notesBox()).toBeVisible();
+    await user.type(notesBox(), 'half a thought');
+    await user.click(screen.getByRole('tab', { name: 'Tests' }));
+    expect(panel).toHaveAttribute('hidden');
+    await user.click(notesTab());
+    expect(notesBox()).toHaveValue('half a thought');
+  });
+
+  it('still posts a note added from the Notes tab', async () => {
+    const { user, calls } = await setup();
+    await user.click(notesTab());
+    await user.type(notesBox(), 'checking the 404 path');
+    await user.click(screen.getByRole('button', { name: 'Add note' }));
+    expect(notesBox()).toHaveValue('');
+
+    // Run tests flushes the event queue first, so the note must reach the server by then.
+    await user.click(barRunButton());
+    await waitFor(() => expect(callLog).toContain(`POST ${BASE}/tests`));
+    expect(eventBodies(calls)).toContainEqual(expect.objectContaining({ type: 'note', text: 'checking the 404 path' }));
+    const saved = screen.getByRole('region', { name: 'Saved notes', hidden: true });
+    expect(within(saved).getByText('checking the 404 path')).toBeInTheDocument();
+  });
+
+  it('has no separate Notes section any more', async () => {
+    await setup();
+    expect(panelLabels()).toEqual(['Workspace', 'Junior AI', 'Task, tests and notes']);
+    expect(screen.queryByRole('region', { name: 'Notes' })).not.toBeInTheDocument();
+  });
+
+  it('puts + Note in the bar: it selects the Notes tab and focuses the note box, from any tab', async () => {
+    const { user } = await setup();
+    expect(addNoteButton()).toHaveTextContent('+ Note');
+    expect(topBar().getByRole('button', { name: 'Add a note' })).toBe(addNoteButton());
+    expect(addNoteButton()).toBeEnabled();
+
+    await user.click(addNoteButton());
+    expect(notesTab()).toHaveAttribute('aria-selected', 'true');
+    expect(notesBox()).toHaveFocus();
+    await user.keyboard('typed straight away');
+    expect(notesBox()).toHaveValue('typed straight away');
+
+    // From another tab, and again after focus moved away from the box.
+    await user.click(screen.getByRole('tab', { name: 'Tests' }));
+    expect(notesBox()).not.toHaveFocus();
+    await user.click(addNoteButton());
+    expect(notesTab()).toHaveAttribute('aria-selected', 'true');
+    expect(notesBox()).toHaveFocus();
+    screen.getByRole('tab', { name: 'Task' }).focus();
+    await user.click(addNoteButton());
+    expect(notesBox()).toHaveFocus();
+  });
+
+  it('disables + Note while the session is ending', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const endReply = deferred<Reply>();
+    const { user } = await setup({ [`POST ${BASE}/end`]: () => endReply.promise });
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(await screen.findByText('Running the final tests…')).toBeInTheDocument();
+    expect(addNoteButton()).toBeDisabled();
+
+    endReply.resolve({ body: { summary: makeSummary({ status: 'ended' }), explainBlocks: [] } });
+    await waitFor(() => expect(window.location.hash).toBe(`#/report/${SESSION_ID}`));
+  });
+
+  it('keeps the full-height side section in Test mode', async () => {
+    await setup();
+    expect(screen.getByRole('region', { name: 'Junior AI' })).toHaveClass('session-junior');
   });
 });
 
@@ -647,7 +757,7 @@ describe('SessionRoute Leave', () => {
     const labels = within(document.querySelector<HTMLElement>('.session-bar')!)
       .getAllByRole('button')
       .map((button) => button.textContent);
-    expect(labels).toEqual(['Run tests', 'Leave', 'Submit']);
+    expect(labels).toEqual(['+ Note', 'Run tests', 'Leave', 'Submit']);
   });
 });
 
@@ -792,6 +902,14 @@ describe('SessionRoute Learn mode', () => {
       expect(screen.getByRole('tab', { name: 'Task' })).toHaveAttribute('aria-selected', 'true');
       expect(screen.getByRole('tab', { name: 'Tests' })).toBeInTheDocument();
     });
+
+    it('keeps the full-height side section, and has the Notes tab and + Note like the other modes', async () => {
+      await setupLearn();
+      expect(screen.getByRole('region', { name: 'Guide, Junior AI and Coach' })).toHaveClass('session-junior');
+      expect(screen.getByRole('tab', { name: 'Notes' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Add a note' })).toBeInTheDocument();
+      expect(panelLabels()).toEqual(['Workspace', 'Guide, Junior AI and Coach', 'Task, tests and notes']);
+    });
   });
 
   describe('refreshing the guide', () => {
@@ -833,6 +951,7 @@ describe('SessionRoute Learn mode', () => {
 
     it('refreshes after a note is added, once the note has reached the server', async () => {
       const { user, learnReads, calls } = await setupLearn();
+      await user.click(screen.getByRole('tab', { name: 'Notes' }));
       await user.type(screen.getByLabelText('Think-aloud notes'), 'plan: read the tests');
       await user.click(screen.getByRole('button', { name: 'Add note' }));
       await waitFor(() => expect(learnReads()).toBe(1));
@@ -1065,6 +1184,14 @@ describe('SessionRoute Practice mode', () => {
       expect(sideTab('Junior')).toHaveAttribute('aria-selected', 'true');
       await user.keyboard('{ArrowLeft}');
       expect(sideTab('Coach')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('keeps the full-height side section, and has the Notes tab and + Note like the other modes', async () => {
+      await setupPractice();
+      expect(screen.getByRole('region', { name: 'Junior AI, Hints and Coach' })).toHaveClass('session-junior');
+      expect(screen.getByRole('tab', { name: 'Notes' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Add a note' })).toBeInTheDocument();
+      expect(panelLabels()).toEqual(['Workspace', 'Junior AI, Hints and Coach', 'Task, tests and notes']);
     });
 
     it('loads the learn state and the coach history once on mount', async () => {

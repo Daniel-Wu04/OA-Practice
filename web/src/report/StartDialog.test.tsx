@@ -117,6 +117,29 @@ describe('StartDialog', () => {
     expect(onStart).not.toHaveBeenCalled();
   });
 
+  it('shows no alert without an error', () => {
+    renderDialog();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    renderDialog({ error: null });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows the error as an alert above the buttons, and the buttons work again', async () => {
+    const { onStart, onCancel } = renderDialog({ error: 'Could not start the session: no disk space' });
+    const dialog = within(screen.getByRole('dialog', { name: 'Start Tasks API' }));
+    const alert = dialog.getByRole('alert');
+    expect(alert).toHaveTextContent('Could not start the session: no disk space');
+    const start = dialog.getByRole('button', { name: 'Start' });
+    expect(alert.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(start).toBeEnabled();
+    expect(dialog.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+
+    await userEvent.click(start);
+    expect(onStart).toHaveBeenCalledExactlyOnceWith({ mode: 'practice', unreliable: true });
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
   it('keeps its choices when starting flips on and back off after a failed start', async () => {
     const onStart = vi.fn();
     const onCancel = vi.fn();

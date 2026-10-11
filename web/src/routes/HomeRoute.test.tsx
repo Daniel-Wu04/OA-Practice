@@ -146,12 +146,109 @@ describe('HomeRoute', () => {
     render(<HomeRoute />);
     const dialog = await startFromDialog(user);
     await user.click(dialog.getByRole('button', { name: 'Start' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    // The error shows inside the dialog (D57), not at the top of the page.
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
       'Could not start the session: Scenario dependencies are missing: run npm install',
     );
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(dialog.getByRole('button', { name: 'Start' })).toBeEnabled();
     expect(dialog.getByRole('button', { name: 'Cancel' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Start Tasks API' })).toBeEnabled();
+    expect(window.location.hash).toBe('');
+  });
+
+  it('clears the error at the next start', async () => {
+    const { routes: table } = setup({
+      'POST /api/sessions': { status: 409, body: { error: 'Scenario dependencies are missing' } },
+    });
+    const user = userEvent.setup();
+    render(<HomeRoute />);
+    const dialog = await startFromDialog(user);
+    await user.click(dialog.getByRole('button', { name: 'Start' }));
+    expect(await dialog.findByRole('alert')).toBeInTheDocument();
+
+    table['POST /api/sessions'] = { status: 201, body: { session: created } };
+    await user.click(dialog.getByRole('button', { name: 'Start' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/session/s-new'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('drops the error when the failed start\'s dialog is cancelled', async () => {
+    setup({ 'POST /api/sessions': { status: 409, body: { error: 'Scenario dependencies are missing' } } });
+    const user = userEvent.setup();
+    render(<HomeRoute />);
+    const dialog = await startFromDialog(user);
+    await user.click(dialog.getByRole('button', { name: 'Start' }));
+    expect(await dialog.findByRole('alert')).toBeInTheDocument();
+
+    await user.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  const LEARN_BUTTON = 'Learn Guard walkthrough — Validation & guards';
+  const DEPENDENCIES_MISSING = 'Could not start the session: Scenario dependencies are missing';
+
+  async function failLearnStart(user: ReturnType<typeof userEvent.setup>) {
+    setup({
+      'GET /api/scenarios': { body: [lesson, scenario] },
+      'POST /api/sessions': { status: 409, body: { error: 'Scenario dependencies are missing' } },
+    });
+    render(<HomeRoute />);
+    await user.click(await screen.findByRole('button', { name: LEARN_BUTTON }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(DEPENDENCIES_MISSING);
+  }
+
+  it('does not show an earlier failed Learn start in a Start dialog opened afterwards, and the page alert goes', async () => {
+    const user = userEvent.setup();
+    await failLearnStart(user);
+
+    const dialog = await startFromDialog(user);
+    expect(dialog.getByRole('button', { name: 'Start' })).toBeEnabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows a failed start inside that dialog even when it repeats the earlier message', async () => {
+    const user = userEvent.setup();
+    await failLearnStart(user);
+
+    const dialog = await startFromDialog(user);
+    await user.click(dialog.getByRole('button', { name: 'Start' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent(DEPENDENCIES_MISSING);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(dialog.getByRole('button', { name: 'Start' })).toBeEnabled();
+    expect(dialog.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  });
+
+  it('shows a Learn start that fails with the same message as an earlier dismissed error', async () => {
+    setup({
+      'GET /api/scenarios': { body: [lesson, scenario] },
+      'POST /api/sessions': { status: 409, body: { error: 'Scenario dependencies are missing' } },
+    });
+    const user = userEvent.setup();
+    render(<HomeRoute />);
+    const dialog = await startFromDialog(user);
+    await user.click(dialog.getByRole('button', { name: 'Start' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Scenario dependencies are missing');
+    await user.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Learn Guard walkthrough — Validation & guards' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not start the session: Scenario dependencies are missing');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows a failed Learn start as an alert at the top of the page, since no dialog is open', async () => {
+    setup({
+      'GET /api/scenarios': { body: [lesson, scenario] },
+      'POST /api/sessions': { status: 409, body: { error: 'Scenario dependencies are missing' } },
+    });
+    const user = userEvent.setup();
+    render(<HomeRoute />);
+    await user.click(await screen.findByRole('button', { name: 'Learn Guard walkthrough — Validation & guards' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not start the session: Scenario dependencies are missing');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Learn Guard walkthrough — Validation & guards' })).toBeEnabled();
     expect(window.location.hash).toBe('');
   });
 

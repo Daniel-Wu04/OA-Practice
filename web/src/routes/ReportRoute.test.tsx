@@ -379,3 +379,55 @@ describe('ReportRoute coach', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });
+
+describe('ReportRoute layout (D49)', () => {
+  const layout = () => document.querySelector<HTMLElement>('.report-layout')!;
+
+  it('puts the report in .report-main and the ready coach in an aside named Coach beside it', async () => {
+    mockFetch({ [`GET ${REPORT}`]: { body: report() }, [`GET ${COACH}`]: { body: [] } });
+    render(<ReportRoute sessionId={ID} />);
+    const aside = await screen.findByRole('complementary', { name: 'Coach' });
+
+    const main = layout().querySelector<HTMLElement>('.report-main')!;
+    expect(main).not.toBeNull();
+    expect(Array.from(layout().children)).toEqual([main, aside]);
+    expect(aside.tagName).toBe('ASIDE');
+    expect(aside).toHaveClass('report-coach');
+    expect(layout()).toHaveClass('report-layout-split');
+    expect(within(main).getByRole('heading', { level: 1, name: 'Toy: tasks API' })).toBeInTheDocument();
+    expect(within(main).queryByRole('heading', { name: 'Ask the coach' })).not.toBeInTheDocument();
+    expect(within(aside).getByRole('heading', { name: 'Ask the coach' })).toBeInTheDocument();
+    expect(within(aside).getByRole('region', { name: 'Coach chat' })).toBeInTheDocument();
+  });
+
+  it('has no aside while the coach is loading, and gets one when it is ready', async () => {
+    const coachReply = deferred<Reply>();
+    mockFetch({ [`GET ${REPORT}`]: { body: report() }, [`GET ${COACH}`]: () => coachReply.promise });
+    render(<ReportRoute sessionId={ID} />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Toy: tasks API' })).toBeInTheDocument();
+
+    expect(Array.from(layout().children).map((child) => child.className)).toEqual(['report-main']);
+    expect(layout()).not.toHaveClass('report-layout-split');
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+
+    coachReply.resolve({ body: [] });
+    expect(await screen.findByRole('complementary', { name: 'Coach' })).toBeInTheDocument();
+    expect(layout()).toHaveClass('report-layout-split');
+  });
+
+  it('has no aside when the coach failed to load, and keeps its error line in .report-main', async () => {
+    mockFetch({
+      [`GET ${REPORT}`]: { body: report() },
+      [`GET ${COACH}`]: { status: 500, body: { error: 'Coach store unavailable' } },
+    });
+    render(<ReportRoute sessionId={ID} />);
+    const status = await screen.findByRole('status');
+
+    const main = layout().querySelector<HTMLElement>('.report-main')!;
+    expect(main).toContainElement(status);
+    expect(status).toHaveTextContent('Could not load the coach chat: Coach store unavailable');
+    expect(Array.from(layout().children)).toEqual([main]);
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    expect(layout()).not.toHaveClass('report-layout-split');
+  });
+});

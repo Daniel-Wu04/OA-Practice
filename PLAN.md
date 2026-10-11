@@ -182,7 +182,8 @@ One step at a time; each step's file list goes to Daniel for "go" first.
 | L4a | Coach follows the hint ladder (D40): request names each level and what is open/next per bug; `coach-live.md` ladder rules; 4/4 stand-ins and 1 live call within the ladder ([research/coach-standins.md](research/coach-standins.md)); server 870 tests, web 420. |
 | L4 | Practice mode (D41–D45, D53–D56): Practice/Test buttons, soft timer, Hints and Coach tabs, `coach_question` events, `<help_used>` for the grader, "Help used" on the report; stand-ins (coach 3/3, grader) and a headless-Chrome pass ([research/coach-standins.md](research/coach-standins.md)); server 884 tests, web 475. |
 | L5a | Home (D46, D47, D57): `GET /api/roadmap` (marks from submitted sessions, never a practice scenario's id/title/topics), roadmap section with learned / practised / tested marks and Learn buttons, Practice & Test cards by track with one Start → Start dialog (Practice pre-selected, unreliable on). Session view drops practice topics (7d75cbd). Headless pass: marks light per mode. Server 895 tests, web 503. |
-| Next | L5b session + report layout (D48, D49), L5c app icon (D50), L6 live batch. |
+| L5b | Layouts (D48, D49): full-height side panel in every mode, Notes as a third bottom tab with a "+ Note" header button, report results left and coach fixed right at ≥ 1200 px (stacked below); a failed start shows inside the Start dialog. Headless pass at 1440×900 and 1000×900 (measured rects). Web 532 tests. |
+| Next | L5c app icon (D50), L6 live batch. |
 
 ## Build waves
 

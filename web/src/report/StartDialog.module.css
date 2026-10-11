@@ -65,6 +65,14 @@
   font-size: 12px;
 }
 
+.error {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--danger);
+  border-radius: 4px;
+  color: var(--danger);
+}
+
 .actions {
   display: flex;
   justify-content: flex-end;

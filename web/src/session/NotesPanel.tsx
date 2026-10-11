@@ -11,7 +11,7 @@ function formatOffset(startedAt: string, at: string): string {
   return `${minutes}:${seconds}`;
 }
 
-export function NotesPanel({ notes, startedAt, onAddNote }: NotesPanelProps) {
+export function NotesPanel({ notes, startedAt, onAddNote, inputRef }: NotesPanelProps) {
   const [draft, setDraft] = useState('');
   const textareaId = useId();
   const listRef = useRef<HTMLDivElement>(null);
@@ -66,6 +66,7 @@ export function NotesPanel({ notes, startedAt, onAddNote }: NotesPanelProps) {
           Think-aloud notes
         </label>
         <textarea
+          ref={inputRef}
           id={textareaId}
           className={styles.textarea}
           rows={2}

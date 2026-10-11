@@ -96,42 +96,51 @@ export function ReportRoute({ sessionId }: { sessionId: string }) {
     }
   }
 
+  const coachReady = coach.state.status === 'ready';
+
   return (
     <>
-      {submitError && (
-        <p role="alert" className="route-error">
-          {submitError}
-        </p>
-      )}
-      <ReportPage
-        summary={report.summary}
-        explainBlocks={report.explainBlocks}
-        explainAnswers={report.explainAnswers}
-        events={report.events}
-        grading={grading}
-        onGrade={report.gradingAvailable ? () => void onGrade() : undefined}
-        onSubmitExplain={(answers) => void onSubmitExplain(answers)}
-        revealedFlaws={report.revealedFlaws}
-        answerKey={report.answerKey}
-        learn={report.learn}
-        practice={report.practice}
-      />
-      {coach.state.status === 'ready' && (
-        <CoachPanel
-          messages={coach.state.data}
-          sending={asking}
-          modelLabel={coachModelLabel(coach.state.data)}
-          onSend={(text) => void onAsk(text)}
-        />
-      )}
-      {coach.state.status === 'error' && (
-        <p role="status" className="route-error">
-          Could not load the coach chat: {errorMessage(coach.state.error)}{' '}
-          <button type="button" onClick={coach.reload}>
-            Retry
-          </button>
-        </p>
-      )}
+      <div className={coachReady ? 'report-layout report-layout-split' : 'report-layout'}>
+        <div className="report-main">
+          {submitError && (
+            <p role="alert" className="route-error">
+              {submitError}
+            </p>
+          )}
+          <ReportPage
+            summary={report.summary}
+            explainBlocks={report.explainBlocks}
+            explainAnswers={report.explainAnswers}
+            events={report.events}
+            grading={grading}
+            onGrade={report.gradingAvailable ? () => void onGrade() : undefined}
+            onSubmitExplain={(answers) => void onSubmitExplain(answers)}
+            revealedFlaws={report.revealedFlaws}
+            answerKey={report.answerKey}
+            learn={report.learn}
+            practice={report.practice}
+          />
+          {coach.state.status === 'error' && (
+            <p role="status" className="route-error">
+              Could not load the coach chat: {errorMessage(coach.state.error)}{' '}
+              <button type="button" onClick={coach.reload}>
+                Retry
+              </button>
+            </p>
+          )}
+        </div>
+        {coach.state.status === 'ready' && (
+          <aside className="report-coach" aria-label="Coach">
+            <CoachPanel
+              embedded
+              messages={coach.state.data}
+              sending={asking}
+              modelLabel={coachModelLabel(coach.state.data)}
+              onSend={(text) => void onAsk(text)}
+            />
+          </aside>
+        )}
+      </div>
       <ToastList toasts={toasts} onDismiss={dismiss} />
     </>
   );

@@ -108,6 +108,8 @@ export interface NotesPanelProps {
   /** Used to show each note as mm:ss since the session started. */
   startedAt: string;
   onAddNote: (text: string) => void;
+  /** Attached to the note textarea, so the session header's "+ Note" button can focus it (D48). */
+  inputRef?: Ref<HTMLTextAreaElement>;
 }
 
 // ---------------------------------------------------------------- web/src/junior/ → `JuniorPanel`
@@ -144,6 +146,11 @@ export interface HomePageProps {
   /** From GET /api/roadmap (D47). */
   roadmap: RoadmapResponse;
   starting: boolean;
+  /**
+   * The last failed start, or null. Shown inside the Start dialog while it is open (D57); otherwise (a failed
+   * Learn start from the roadmap) as a page-level alert at the top of the home page.
+   */
+  startError: string | null;
   /** Learn: `{ mode: 'learn' }` from the roadmap. Practice/Test: what the Start dialog returns. */
   onStart: (scenarioId: string, settings: Partial<SessionSettings>) => void;
   onOpenSession: (sessionId: string) => void;
@@ -164,6 +171,8 @@ export interface RoadmapProps {
 export interface StartDialogProps {
   scenario: ScenarioListItem;
   starting: boolean;
+  /** A failed start, shown inside the dialog as `role="alert"` above the buttons; null or absent hides it. */
+  error?: string | null;
   onStart: (settings: { mode: 'practice' | 'test'; unreliable: boolean }) => void;
   onCancel: () => void;
 }

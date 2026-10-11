@@ -1,3 +1,4 @@
+import { createRef } from 'react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +21,13 @@ function box() {
 }
 
 describe('NotesPanel', () => {
+  it('attaches the inputRef to the note textarea', () => {
+    const inputRef = createRef<HTMLTextAreaElement>();
+    render(<NotesPanel notes={[]} startedAt={STARTED_AT} onAddNote={vi.fn()} inputRef={inputRef} />);
+    expect(inputRef.current).toBe(box());
+    expect(inputRef.current?.tagName).toBe('TEXTAREA');
+  });
+
   it('submits with the Add note button, clears the box and trims', async () => {
     const user = userEvent.setup();
     const onAddNote = vi.fn();

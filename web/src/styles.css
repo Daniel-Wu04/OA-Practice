@@ -82,6 +82,57 @@ a {
   color: var(--danger);
 }
 
+/* ---------------------------------------------------------------- Report page (D49) */
+
+/*
+ * Narrow windows: .report-layout is a plain block, so the coach stacks under the report and .app-main scrolls.
+ * The coach is the embedded CoachPanel, so these rules give it back the centred, bounded look it has on its own.
+ */
+.report-coach {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 32px 24px 24px;
+}
+
+aside.report-coach [role='log'] {
+  max-height: 60vh;
+}
+
+/* Wide windows: the report scrolls on the left, the coach stays fixed on the right. */
+@media (min-width: 1200px) {
+  .report-layout-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 420px;
+    height: 100%;
+  }
+
+  .report-layout-split .report-main {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .report-layout-split .report-coach {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-width: none;
+    margin: 0;
+    padding: 8px 12px;
+    overflow: hidden;
+    border-left: 1px solid var(--border);
+    background: var(--panel);
+  }
+
+  .report-layout-split .report-coach > * {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .report-layout-split aside.report-coach [role='log'] {
+    max-height: none;
+  }
+}
+
 /* ---------------------------------------------------------------- Session page */
 
 .session {
@@ -92,7 +143,7 @@ a {
   grid-template-areas:
     'bar       bar'
     'workspace junior'
-    'bottom    notes';
+    'bottom    junior';
   gap: 1px;
   overflow: hidden;
   background: var(--border);
@@ -154,7 +205,8 @@ a {
   cursor: pointer;
 }
 
-.session-leave {
+.session-leave,
+.session-note {
   flex: none;
   padding: 4px 16px;
   border: 1px solid var(--border);
@@ -170,6 +222,11 @@ a {
   color: var(--danger);
 }
 
+.session-note:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .session-run {
   flex: none;
   padding: 4px 16px;
@@ -183,6 +240,7 @@ a {
 
 .session-submit:disabled,
 .session-leave:disabled,
+.session-note:disabled,
 .session-run:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -190,6 +248,7 @@ a {
 
 .session-submit:focus-visible,
 .session-leave:focus-visible,
+.session-note:focus-visible,
 .session-run:focus-visible,
 .session-tab:focus-visible {
   outline: 2px solid var(--accent);
@@ -209,11 +268,6 @@ a {
 
 .session-junior {
   grid-area: junior;
-  padding: 8px 12px;
-}
-
-.session-notes {
-  grid-area: notes;
   padding: 8px 12px;
 }
 

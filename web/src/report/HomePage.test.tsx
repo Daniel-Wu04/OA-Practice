@@ -102,6 +102,7 @@ function homeElement(props: Partial<HomePageProps>, onStart: HomePageProps['onSt
       sessions={[]}
       roadmap={roadmap}
       starting={false}
+      startError={null}
       onStart={onStart}
       onOpenSession={onOpenSession}
       {...props}
@@ -324,6 +325,103 @@ describe('HomePage Start dialog', () => {
     expect(dialog.getByRole('radio', { name: 'Test' })).toBeChecked();
     await userEvent.click(dialog.getByRole('button', { name: 'Start' }));
     expect(onStart).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('HomePage start error (D57)', () => {
+  const ERROR = 'Could not start the session: Scenario dependencies are missing';
+
+  it('shows nothing when there is no error', async () => {
+    renderHome({ scenarios: all });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Start Tasks API' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows the error inside the Start dialog, and only there, while the dialog is open', async () => {
+    const { rerenderHome } = renderHome({ scenarios: all });
+    await userEvent.click(screen.getByRole('button', { name: 'Start Tasks API' }));
+    rerenderHome({ startError: ERROR });
+
+    const alerts = screen.getAllByRole('alert');
+    expect(alerts).toHaveLength(1);
+    expect(within(screen.getByRole('dialog', { name: 'Start Tasks API' })).getByRole('alert')).toHaveTextContent(ERROR);
+  });
+
+  it('drops the error when the dialog is cancelled, so it does not come back as a page-level alert', async () => {
+    const { rerenderHome } = renderHome({ scenarios: all });
+    await userEvent.click(screen.getByRole('button', { name: 'Start Tasks API' }));
+    rerenderHome({ startError: ERROR });
+    expect(screen.getByRole('alert')).toHaveTextContent(ERROR);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('drops the error when the dialog is closed with Escape too', async () => {
+    const { rerenderHome } = renderHome({ scenarios: all });
+    await userEvent.click(screen.getByRole('button', { name: 'Start Tasks API' }));
+    rerenderHome({ startError: ERROR });
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows the same message again as a page-level alert when a later Learn start fails the same way', async () => {
+    const { onStart, rerenderHome } = renderHome({ scenarios: all });
+    await userEvent.click(screen.getByRole('button', { name: 'Start Tasks API' }));
+    rerenderHome({ startError: ERROR });
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Learn Guard walkthrough — Validation & guards' }));
+    expect(onStart).toHaveBeenCalledExactlyOnceWith('guard-walk', { mode: 'learn' });
+    // The parent clears the error when the start begins, then sets the same message when it fails.
+    rerenderHome({ starting: true, startError: null });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    rerenderHome({ starting: false, startError: ERROR });
+    expect(screen.getByRole('alert')).toHaveTextContent(ERROR);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('does not show an earlier failed Learn start in a Start dialog opened afterwards, and the page alert goes', async () => {
+    const { rerenderHome } = renderHome({ scenarios: all });
+    rerenderHome({ startError: ERROR });
+    expect(screen.getByRole('alert')).toHaveTextContent(ERROR);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Start Tasks API' }));
+    expect(screen.getByRole('dialog', { name: 'Start Tasks API' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows a failed start inside that dialog even when it repeats the earlier message', async () => {
+    const { onStart, rerenderHome } = renderHome({ scenarios: all });
+    rerenderHome({ startError: ERROR });
+    await userEvent.click(screen.getByRole('button', { name: 'Start Tasks API' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Start Tasks API' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Start' }));
+    expect(onStart).toHaveBeenCalledExactlyOnceWith('tasks-api', { mode: 'practice', unreliable: true });
+
+    // The parent clears the error when the start begins, then sets the same message when it fails.
+    rerenderHome({ starting: true, startError: null });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    rerenderHome({ starting: false, startError: ERROR });
+    expect(dialog.getByRole('alert')).toHaveTextContent(ERROR);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it('shows a failed Learn start (no dialog) as a page-level alert at the top of the page', async () => {
+    const { rerenderHome } = renderHome({ scenarios: all });
+    await userEvent.click(screen.getByRole('button', { name: 'Learn Guard walkthrough — Validation & guards' }));
+    rerenderHome({ startError: ERROR });
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(ERROR);
+    expect(alert).toHaveClass('route-error');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const roadmapHeading = screen.getByRole('heading', { level: 2, name: 'Roadmap' });
+    expect(alert.compareDocumentPosition(roadmapHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 

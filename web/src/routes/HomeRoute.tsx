@@ -31,20 +31,14 @@ export function HomeRoute() {
   }
 
   return (
-    <>
-      {startError && (
-        <p role="alert" className="route-error">
-          {startError}
-        </p>
-      )}
-      <HomePage
-        scenarios={scenarios}
-        sessions={sessions}
-        roadmap={roadmap}
-        starting={starting}
-        onStart={(scenarioId, settings) => void start(scenarioId, settings)}
-        onOpenSession={(sessionId) => navigate(openSessionHash(sessions, sessionId))}
-      />
-    </>
+    <HomePage
+      scenarios={scenarios}
+      sessions={sessions}
+      roadmap={roadmap}
+      starting={starting}
+      startError={startError}
+      onStart={(scenarioId, settings) => void start(scenarioId, settings)}
+      onOpenSession={(sessionId) => navigate(openSessionHash(sessions, sessionId))}
+    />
   );
 }

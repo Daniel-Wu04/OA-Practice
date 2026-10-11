@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { ProfileId, ScenarioListItem, SessionSummary } from '@lp/shared';
 import type { HomePageProps } from '../contracts';
 import { cx } from './cx';
@@ -64,8 +64,18 @@ function RecentSessionRow({ session, onOpen }: { session: SessionSummary; onOpen
   );
 }
 
-export function HomePage({ scenarios, sessions, roadmap, starting, onStart, onOpenSession }: HomePageProps) {
+export function HomePage({
+  scenarios,
+  sessions,
+  roadmap,
+  starting,
+  startError,
+  onStart,
+  onOpenSession,
+}: HomePageProps) {
   const [startingId, setStartingId] = useState<string | null>(null);
+  // The error the user has already seen and moved past (by closing a Start dialog, or opening one); it must not show again.
+  const [dismissedError, setDismissedError] = useState<string | null>(null);
   const scenariosId = useId();
   const recentId = useId();
   const recent = sessions.slice(0, RECENT_LIMIT);
@@ -76,8 +86,32 @@ export function HomePage({ scenarios, sessions, roadmap, starting, onStart, onOp
   })).filter((track) => track.scenarios.length > 0);
   const dialogScenario = scenarios.find((scenario) => scenario.id === startingId);
 
+  // A new start is a new attempt: if it fails with the same message, that message shows again.
+  useEffect(() => {
+    if (starting) setDismissedError(null);
+  }, [starting]);
+
+  // Shown inside the Start dialog while it is open, otherwise as a page-level alert (a failed Learn start).
+  const visibleError = startError !== null && startError !== dismissedError ? startError : null;
+
+  function openDialog(scenarioId: string) {
+    if (startError !== null) setDismissedError(startError);
+    setStartingId(scenarioId);
+  }
+
+  function closeDialog() {
+    if (startError !== null) setDismissedError(startError);
+    setStartingId(null);
+  }
+
   return (
     <div className={styles.page}>
+      {/* While the Start dialog is open the error shows inside it (D57); this is a failed Learn start. */}
+      {visibleError !== null && !dialogScenario && (
+        <p role="alert" className="route-error">
+          {visibleError}
+        </p>
+      )}
       <Roadmap topics={roadmap} starting={starting} onLearn={(id) => onStart(id, { mode: 'learn' })} />
 
       <section aria-labelledby={scenariosId}>
@@ -95,7 +129,7 @@ export function HomePage({ scenarios, sessions, roadmap, starting, onStart, onOp
                     key={scenario.id}
                     scenario={scenario}
                     starting={starting}
-                    onStart={() => setStartingId(scenario.id)}
+                    onStart={() => openDialog(scenario.id)}
                   />
                 ))}
               </ul>
@@ -125,8 +159,9 @@ export function HomePage({ scenarios, sessions, roadmap, starting, onStart, onOp
         <StartDialog
           scenario={dialogScenario}
           starting={starting}
+          error={visibleError}
           onStart={(settings) => onStart(dialogScenario.id, settings)}
-          onCancel={() => setStartingId(null)}
+          onCancel={closeDialog}
         />
       )}
     </div>
