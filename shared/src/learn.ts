@@ -58,6 +58,13 @@ export interface HintView {
   line?: number;
 }
 
+/** The name of each scenario-bug hint level, as the Guide tab shows it and the in-session coach is told. */
+export const HINT_LEVEL_LABELS: Record<HintView['level'], string> = {
+  1: 'Nudge',
+  2: 'Where to look',
+  3: 'The fix',
+};
+
 /** One scenario bug from `hints.json`, as the candidate may see it. Never carries unopened levels. */
 export interface ScenarioBugView {
   /** Opaque `bug-<number>`; the authored `hints.json` id never leaves the server (it could name the bug). */

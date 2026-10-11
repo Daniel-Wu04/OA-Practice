@@ -8,11 +8,7 @@ export function topicTitle(id: TopicId): string {
   return TOPICS.find((topic) => topic.id === id)?.title ?? id;
 }
 
-export const HINT_LEVEL_LABELS: Record<HintLevel, string> = {
-  1: 'Nudge',
-  2: 'Where to look',
-  3: 'The fix',
-};
+export { HINT_LEVEL_LABELS } from '@lp/shared';
 
 /** The button that opens a scenario bug's next level, by the level it opens. */
 export const SCENARIO_HINT_BUTTONS: Record<HintLevel, string> = {

@@ -1,4 +1,4 @@
-import type { ChatMessage, CompletionRequest, HintView, LearnStateResponse, SessionEvent } from '@lp/shared';
+import { HINT_LEVEL_LABELS, type ChatMessage, type CompletionRequest, type HintView, type LearnStateResponse, type SessionEvent } from '@lp/shared';
 import { makeUnifiedDiff, renderEventLog } from '../grader/judge';
 import { sortEvents } from '../grader/metrics/sessionEvents';
 import { buildTaskContext, type JuniorRequestInput } from '../junior/request';
@@ -40,15 +40,31 @@ function playbookLines(learn: LearnStateResponse): string {
   return learn.playbook.map((step) => `[${step.done ? 'x' : ' '}] ${step.title}`).join('\n');
 }
 
-function hintLines(hints: HintView[]): string[] {
-  if (hints.length === 0) return ['  no hints opened'];
-  return hints.map((hint) => `  Hint ${hint.level}: ${hint.text}`);
+/** Planted-bug hint levels, named for the coach (the third shows the original line, i.e. the fix). */
+const PLANTED_HINT_LEVEL_LABELS: Record<HintView['level'], string> = { 1: 'Kind of bug', 2: 'Which line', 3: 'Original line' };
+
+/**
+ * One bug in `<hints_opened>`: a header naming what is open and what comes next, then one indented line per
+ * opened hint. "Next" is the level after the highest opened one, whatever the array order.
+ */
+function bugHintLines(title: string, hints: HintView[], labels: Record<HintView['level'], string>): string[] {
+  const levels = hints.map((hint) => hint.level).sort((a, b) => a - b);
+  const highest = levels.at(-1) ?? 0;
+  const ladder =
+    highest === 0
+      ? `no hints opened; next: ${labels[1]}`
+      : highest >= 3
+        ? 'all levels open (the fix is open)'
+        : `opened: ${levels.map((level) => labels[level]).join(', ')}; next: ${labels[(highest + 1) as HintView['level']]}`;
+  return [`${title} — ${ladder}`, ...hints.map((hint) => `  ${labels[hint.level]}: ${hint.text}`)];
 }
 
 function hintsOpened(learn: LearnStateResponse): string {
   const lines = [
-    ...learn.scenarioBugs.flatMap((bug) => [`Bug ${bug.number} (${bug.topic})`, ...hintLines(bug.hints)]),
-    ...learn.plantedBugs.flatMap((bug) => [`Planted bug in answer ${bug.messageId} block ${bug.blockIndex}`, ...hintLines(bug.hints)]),
+    ...learn.scenarioBugs.flatMap((bug) => bugHintLines(`Bug ${bug.number} (${bug.topic})`, bug.hints, HINT_LEVEL_LABELS)),
+    ...learn.plantedBugs.flatMap((bug) =>
+      bugHintLines(`Planted bug in answer ${bug.messageId} block ${bug.blockIndex}`, bug.hints, PLANTED_HINT_LEVEL_LABELS),
+    ),
   ];
   return lines.length === 0 ? 'none' : lines.join('\n');
 }

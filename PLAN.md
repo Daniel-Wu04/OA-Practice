@@ -174,7 +174,8 @@ One step at a time; each step's file list goes to Daniel for "go" first.
 | After M9 | Sonnet junior default (D23), bug reveal + answer key (D24), coach chat (D25) built and verified (server 556 tests, web 315); stand-in checks in research/junior-standins.md and research/coach-standins.md. |
 | D27, D28 | Native app and 3 new planted-bug operators built and verified (server 742 tests, web 315); first live check passed (D39). |
 | L1–L3 | Topics + scenario format, Learn mode (server + web), two learning scenarios and ladders for the four practice scenarios — built and verified (server 867 tests, web 420; headless UI walkthrough; coach leak test; 2 live coach calls). |
-| Next | L4a (coach follows the hint ladder), then L4 Practice mode, L5 roadmap + polish, L6 live batch. |
+| L4a | Coach follows the hint ladder (D40): request names each level and what is open/next per bug; `coach-live.md` ladder rules; 4/4 stand-ins and 1 live call within the ladder ([research/coach-standins.md](research/coach-standins.md)); server 870 tests, web 420. |
+| Next | L4 Practice mode, L5 roadmap + polish, L6 live batch. |
 
 ## Build waves
 

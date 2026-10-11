@@ -69,19 +69,68 @@ describe('buildLiveCoachRequest', () => {
     expect(content).toContain(
       [
         '<hints_opened>',
-        'Bug 1 (rest-contracts)',
-        '  Hint 1: Look at the status.',
-        '  Hint 2: The POST handler.',
-        'Bug 2 (types-coercion)',
-        '  no hints opened',
-        'Planted bug in answer a2 block 1',
-        '  Hint 1: The AI swapped a status.',
-        '  Hint 2: Look closely at line 3 of this code block.',
+        'Bug 1 (rest-contracts) — opened: Nudge, Where to look; next: The fix',
+        '  Nudge: Look at the status.',
+        '  Where to look: The POST handler.',
+        'Bug 2 (types-coercion) — no hints opened; next: Nudge',
+        'Planted bug in answer a2 block 1 — opened: Kind of bug, Which line; next: Original line',
+        '  Kind of bug: The AI swapped a status.',
+        '  Which line: Look closely at line 3 of this code block.',
         '</hints_opened>',
       ].join('\n'),
     );
     const empty = buildLiveCoachRequest(input({ learn: { ...LEARN, scenarioBugs: [], plantedBugs: [] } })).messages.at(-1)?.content;
     expect(empty).toContain('<hints_opened>\nnone\n</hints_opened>');
+  });
+
+  it('says all levels are open, with the fix open, once a scenario bug has all three hints', () => {
+    const learn: LearnStateResponse = {
+      ...LEARN,
+      scenarioBugs: [
+        {
+          bugId: 'bug-1',
+          number: 1,
+          topic: 'rest-contracts',
+          hints: [{ level: 1, text: 'Look at the status.' }, { level: 2, text: 'The POST handler.' }, { level: 3, text: 'Return 201.' }],
+          status: 'open',
+        },
+      ],
+      plantedBugs: [],
+    };
+    const content = buildLiveCoachRequest(input({ learn })).messages.at(-1)?.content ?? '';
+    expect(content).toContain(
+      [
+        '<hints_opened>',
+        'Bug 1 (rest-contracts) — all levels open (the fix is open)',
+        '  Nudge: Look at the status.',
+        '  Where to look: The POST handler.',
+        '  The fix: Return 201.',
+        '</hints_opened>',
+      ].join('\n'),
+    );
+  });
+
+  it('names the one opened level and the next, for a scenario bug and for a planted bug with none opened', () => {
+    const learn: LearnStateResponse = {
+      ...LEARN,
+      scenarioBugs: [{ bugId: 'bug-1', number: 1, topic: 'rest-contracts', hints: [{ level: 1, text: 'Look at the status.' }], status: 'open' }],
+      plantedBugs: [{ flawId: 'f-1', messageId: 'a2', blockIndex: 1, hints: [], status: 'pending' }],
+    };
+    const content = buildLiveCoachRequest(input({ learn })).messages.at(-1)?.content ?? '';
+    expect(content).toContain('Bug 1 (rest-contracts) — opened: Nudge; next: Where to look\n  Nudge: Look at the status.');
+    expect(content).toContain('Planted bug in answer a2 block 1 — no hints opened; next: Kind of bug\n</hints_opened>');
+  });
+
+  it('derives the opened levels and the next one from the levels, not from the array order', () => {
+    const learn: LearnStateResponse = {
+      ...LEARN,
+      scenarioBugs: [
+        { bugId: 'bug-1', number: 1, topic: 'rest-contracts', hints: [{ level: 2, text: 'The POST handler.' }, { level: 1, text: 'Look at the status.' }], status: 'open' },
+      ],
+      plantedBugs: [],
+    };
+    const content = buildLiveCoachRequest(input({ learn })).messages.at(-1)?.content ?? '';
+    expect(content).toContain('Bug 1 (rest-contracts) — opened: Nudge, Where to look; next: The fix');
   });
 
   it('sends the log through the shared renderer and the workspace diff against the starter', () => {
@@ -138,5 +187,6 @@ describe('coach-live.md', () => {
     expect(prompt).toContain('In this app the candidate runs tests only with the **Run tests** button (no terminal). Say "run the tests", never `npm test`.');
     expect(prompt).toContain('You see only the hints they have opened.');
     expect(prompt).toContain('Guide tab');
+    expect(prompt).toContain('Never go more than one level past the highest hint opened for that bug.');
   });
 });

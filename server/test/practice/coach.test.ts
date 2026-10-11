@@ -390,7 +390,7 @@ describe('in a Learn session: the in-session coach (D35)', () => {
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
     expect(content.endsWith('</open_files>\n\nWhere should I start?')).toBe(true);
     expect(content).toContain('[x] Open the code\n[ ] Run the tests first\n[x] Write a plan note\n');
-    expect(content).toContain(`Bug 1 (rest-contracts)\n  Hint 1: ${LEARN_HINTS.bugs[0]?.hints[0]}\nBug 2 (types-coercion)\n  no hints opened\n`);
+    expect(content).toContain(`Bug 1 (rest-contracts) — opened: Nudge; next: Where to look\n  Nudge: ${LEARN_HINTS.bugs[0]?.hints[0]}\nBug 2 (types-coercion) — no hints opened; next: Nudge\n`);
     expect(content).toMatch(/\n#\d+ \d\d:\d\d hint_open opened hint 1 for scenario bug bug-1\n/);
     expect(content).toContain('<changed_files>\nno changes\n</changed_files>');
     expect(content).toContain('#1 00:00 session_start scenario=toy-learn profile=amazon-oa mode=learn (no time limit) unreliable=on\n');
@@ -502,11 +502,11 @@ describe('in a Learn session: the in-session coach (D35)', () => {
     for (const shown of [bug1?.hints[0], bug1?.hints[1], flaw.mutatedLine.trim(), (await toyFile('starter/tests/tasks.test.js')).split('\n')[0]]) {
       expect(request1).toContain(JSON.stringify(shown).slice(1, -1));
     }
-    expect(lastMessage(coachCalls(test)[0])).toContain('Planted bug in answer a1 block 0\n  Hint 1: ');
+    expect(lastMessage(coachCalls(test)[0])).toContain('Planted bug in answer a1 block 0 — opened: Kind of bug, Which line; next: Original line\n  Kind of bug: ');
 
     // Planted level 3 opened: now the original line may be sent.
     await openHintOk(app, id, 'planted', flaw.id);
     expect((await ask(test, id, 'And now?')).status).toBe(200);
-    expect(lastMessage(coachCalls(test)[1])).toContain(`  Hint 3: This line should be: ${flaw.originalLine.trim()}`);
+    expect(lastMessage(coachCalls(test)[1])).toContain(`  Original line: This line should be: ${flaw.originalLine.trim()}`);
   });
 });
