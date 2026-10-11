@@ -20,6 +20,19 @@ Open <http://127.0.0.1:5173>, pick a scenario, and practise. Both processes list
 
 Your data (scenarios, session logs, workspaces) lives in `~/.local-practice/`, outside the repo, so solutions never show up in git or in your editor's file tree. Change it with `PRACTICE_DATA_DIR` in `.env`.
 
+## Native app (macOS)
+
+```sh
+pnpm app:build      # builds the web app and Local Practice.app, installs it in ~/Applications
+```
+
+- Open **Local Practice** from `~/Applications`. It starts the server and shows the site in its own window; closing the window or ⌘Q stops the server.
+- It uses the same data as `pnpm dev`: `~/.local-practice` (and the repo's `.env`).
+- The app serves the *built* web app, so after changing `web/` run `pnpm app:build` again. Server changes apply the next time you open the app. It runs the server from this checkout, so rebuild if you move the repo.
+- The server log is `~/Library/Logs/Local Practice/server.log` (rewritten at each launch).
+- `pnpm dev` and the app can't run at the same time — both use port 5180. The app tells you if the port is taken.
+- Building needs Xcode (its `swiftc`).
+
 ## A session
 
 1. **Read first.** The task is in the bottom-left "Task" tab; the code is in the editor. Run the tests before you ask the AI anything.

@@ -20,6 +20,14 @@ export interface DetachedResult {
   spawnError?: Error;
 }
 
+/** Process groups of runs still in flight (leader pid = group id), so a shutting-down server can kill them. */
+const liveGroups = new Set<number>();
+
+/** SIGKILLs every in-flight run's process group. Their runs still settle normally (signal SIGKILL). */
+export function killAllDetached(): void {
+  for (const pid of liveGroups) killGroup(pid);
+}
+
 /**
  * Runs a command as the leader of its own process group. On timeout the whole
  * group is SIGKILLed, so grandchildren (e.g. a test's spawned server) die too.
@@ -45,6 +53,7 @@ export function runDetached(cmd: DetachedCommand): Promise<DetachedResult> {
       resolve({ stdout, stderr, exitCode: null, signal: null, timedOut, spawnError: err as Error });
       return;
     }
+    if (child.pid !== undefined) liveGroups.add(child.pid);
 
     const keepTail = (s: string) => (s.length > 2 * cmd.maxBufferChars ? s.slice(-cmd.maxBufferChars) : s);
     child.stdout.setEncoding('utf8');
@@ -66,6 +75,7 @@ export function runDetached(cmd: DetachedCommand): Promise<DetachedResult> {
       settled = true;
       clearTimeout(timer);
       killGroup(child.pid); // the leader is gone by now; this only reaps descendants it left behind
+      if (child.pid !== undefined) liveGroups.delete(child.pid);
       const result: DetachedResult = {
         stdout: stdout.slice(-cmd.maxBufferChars),
         stderr: stderr.slice(-cmd.maxBufferChars),

@@ -1,4 +1,5 @@
 import type http from 'node:http';
+import path from 'node:path';
 import express, { type ErrorRequestHandler, type Express } from 'express';
 import { coachRouter } from './coach/router';
 import { isLoopback, type Config } from './config';
@@ -25,6 +26,18 @@ export function createApp(ctx: AppContext): Express {
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' });
   });
+
+  // The native app's mode: serve the built web app. After the /api catch-all, so /api/* never reaches it.
+  // index.html is revalidated on every load, so a rebuilt app is picked up; hashed assets keep the defaults.
+  if (ctx.config.webDir !== undefined) {
+    app.use(
+      express.static(ctx.config.webDir, {
+        setHeaders(res, filePath) {
+          if (path.basename(filePath) === 'index.html') res.setHeader('Cache-Control', 'no-cache');
+        },
+      }),
+    );
+  }
 
   // Errors that carry an HTTP status (e.g. body-parser: 400 malformed JSON, 413 too large) keep it.
   const onError: ErrorRequestHandler = (err, _req, res, next) => {

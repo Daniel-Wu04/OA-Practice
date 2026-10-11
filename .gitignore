@@ -12,3 +12,6 @@ coverage/
 .claude/lab-log.md
 .claude/STATUS.md
 CLAUDE.local.md
+
+# native app build output
+app/build/

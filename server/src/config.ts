@@ -12,6 +12,10 @@ export interface Config {
   juniorModel: string;
   graderModel: string;
   coachModel: string;
+  /** Built web app to serve (PRACTICE_WEB_DIR, absolute). Unset: the API only, as under `pnpm dev`. */
+  webDir?: string;
+  /** Process to watch (PRACTICE_PARENT_PID): the server shuts down when it exits. Set by the native app. */
+  parentPid?: number;
 }
 
 const DEFAULT_HOST = '127.0.0.1';
@@ -55,12 +59,27 @@ function expandHome(p: string): string {
   return path.resolve(p.replace(/^~(?=$|[\\/])/, os.homedir()));
 }
 
+function parseWebDir(raw: string | undefined): string | undefined {
+  return raw === undefined || raw === '' ? undefined : expandHome(raw);
+}
+
+function parseParentPid(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  const pid = /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
+  if (!Number.isInteger(pid) || pid <= 1) {
+    throw new Error(`Invalid PRACTICE_PARENT_PID: ${raw}`);
+  }
+  return pid;
+}
+
 // Pure: reads only the env object it is given, never files.
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const host = env.PRACTICE_HOST ?? DEFAULT_HOST;
   if (!isLoopback(host)) {
     throw new Error(`Refusing to bind to non-loopback host: ${host}`);
   }
+  const webDir = parseWebDir(env.PRACTICE_WEB_DIR);
+  const parentPid = parseParentPid(env.PRACTICE_PARENT_PID);
   return {
     host,
     port: parsePort(env.PRACTICE_PORT),
@@ -69,6 +88,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     juniorModel: parseModel('PRACTICE_JUNIOR_MODEL', env.PRACTICE_JUNIOR_MODEL, DEFAULT_JUNIOR_MODEL),
     graderModel: parseModel('PRACTICE_GRADER_MODEL', env.PRACTICE_GRADER_MODEL, DEFAULT_GRADER_MODEL),
     coachModel: parseModel('PRACTICE_COACH_MODEL', env.PRACTICE_COACH_MODEL, DEFAULT_COACH_MODEL),
+    ...(webDir === undefined ? {} : { webDir }),
+    ...(parentPid === undefined ? {} : { parentPid }),
   };
 }
 

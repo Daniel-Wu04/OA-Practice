@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ANTHROPIC_API_KEY_WARNING, loadConfig, logStartup, readApiKey } from '../src/config';
 import { createProvider } from '../src/providers';
@@ -50,6 +52,36 @@ describe('loadConfig: provider and models', () => {
     const config = loadConfig({ PRACTICE_PROVIDER: 'anthropic', PRACTICE_ANTHROPIC_API_KEY: KEY, ANTHROPIC_API_KEY: SHELL_KEY });
     expect(JSON.stringify(config)).not.toContain(KEY);
     expect(JSON.stringify(config)).not.toContain(SHELL_KEY);
+  });
+});
+
+describe('loadConfig: native app settings', () => {
+  it('has no webDir when PRACTICE_WEB_DIR is unset or empty', () => {
+    expect(loadConfig({}).webDir).toBeUndefined();
+    expect(loadConfig({ PRACTICE_WEB_DIR: '' }).webDir).toBeUndefined();
+  });
+
+  it('expands ~ in PRACTICE_WEB_DIR', () => {
+    expect(loadConfig({ PRACTICE_WEB_DIR: '~/x' }).webDir).toBe(path.join(os.homedir(), 'x'));
+  });
+
+  it('resolves a relative PRACTICE_WEB_DIR to an absolute path', () => {
+    const webDir = loadConfig({ PRACTICE_WEB_DIR: 'web/dist' }).webDir;
+    expect(webDir).toBe(path.resolve('web/dist'));
+    expect(path.isAbsolute(webDir ?? '')).toBe(true);
+  });
+
+  it('has no parentPid when PRACTICE_PARENT_PID is unset', () => {
+    expect(loadConfig({}).parentPid).toBeUndefined();
+  });
+
+  it('reads a valid PRACTICE_PARENT_PID', () => {
+    expect(loadConfig({ PRACTICE_PARENT_PID: '4242' }).parentPid).toBe(4242);
+    expect(loadConfig({ PRACTICE_PARENT_PID: '2' }).parentPid).toBe(2);
+  });
+
+  it.each(['abc', '0', '1', '-5'])('rejects PRACTICE_PARENT_PID=%j', (value) => {
+    expect(() => loadConfig({ PRACTICE_PARENT_PID: value })).toThrow(`Invalid PRACTICE_PARENT_PID: ${value}`);
   });
 });
 

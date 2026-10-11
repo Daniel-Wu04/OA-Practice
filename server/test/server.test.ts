@@ -1,7 +1,9 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, startServer } from '../src/app';
 import { loadConfig, type Config } from '../src/config';
 import { createServices } from '../src/practice';
@@ -22,6 +24,58 @@ describe('http', () => {
     expect(res.status).toBe(404);
     expect(res.headers['content-type']).toMatch(/json/);
     expect(res.body).toHaveProperty('error');
+  });
+});
+
+describe('serving the built web app (webDir)', () => {
+  const INDEX_HTML = '<!doctype html><html><body><div id="root"></div></body></html>';
+  let webDir: string;
+
+  beforeAll(() => {
+    webDir = mkdtempSync(path.join(os.tmpdir(), 'lp-webdir-'));
+    writeFileSync(path.join(webDir, 'index.html'), INDEX_HTML);
+    mkdirSync(path.join(webDir, 'assets'));
+    writeFileSync(path.join(webDir, 'assets', 'a.js'), 'console.log("a");\n');
+  });
+
+  afterAll(() => {
+    rmSync(webDir, { recursive: true, force: true });
+  });
+
+  const withWebDir = () => appFor({ ...loadConfig({}), dataDir: webDir, webDir });
+
+  it('GET / serves index.html with Cache-Control: no-cache', async () => {
+    const res = await request(withWebDir()).get('/');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/text\/html/);
+    expect(res.headers['cache-control']).toBe('no-cache');
+    expect(res.text).toBe(INDEX_HTML);
+  });
+
+  it('GET /assets/a.js serves the asset', async () => {
+    const res = await request(withWebDir()).get('/assets/a.js');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/javascript/);
+    expect(res.text).toBe('console.log("a");\n');
+    expect(res.headers['cache-control']).not.toBe('no-cache');
+  });
+
+  it('GET /api/nope is still a JSON 404', async () => {
+    const res = await request(withWebDir()).get('/api/nope');
+    expect(res.status).toBe(404);
+    expect(res.headers['content-type']).toMatch(/json/);
+    expect(res.body).toEqual({ error: 'Not found' });
+  });
+
+  it('GET /api/health is still ok', async () => {
+    const res = await request(withWebDir()).get('/api/health');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: true });
+  });
+
+  it('without webDir, GET / stays a 404', async () => {
+    const res = await request(appFor(loadConfig({}))).get('/');
+    expect(res.status).toBe(404);
   });
 });
 
