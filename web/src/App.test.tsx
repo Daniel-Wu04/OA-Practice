@@ -22,6 +22,7 @@ beforeEach(() => {
   mockFetch({
     'GET /api/scenarios': { body: [] },
     'GET /api/sessions': { body: [] },
+    'GET /api/roadmap': { body: [] },
     [`GET /api/sessions/${SESSION_ID}`]: { body: makeView() },
     [`GET /api/junior/${SESSION_ID}/messages`]: { body: [] },
     [`GET /api/grader/${strong.summary.sessionId}/report`]: {
@@ -57,7 +58,7 @@ describe('App top bar', () => {
 describe('App routing', () => {
   it('renders Home at #/ and with no hash', async () => {
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Scenarios' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Practice & Test' })).toBeInTheDocument();
   });
 
   it('renders History at #/history', async () => {

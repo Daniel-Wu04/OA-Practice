@@ -8,6 +8,7 @@ import {
   getFile,
   getLearnState,
   getReport,
+  getRoadmap,
   getSession,
   getStarterFile,
   gradeSession,
@@ -38,11 +39,14 @@ describe('api URLs and bodies', () => {
     const { fetchMock } = mockFetch({
       'GET /api/scenarios': { body: [{ id: 'toy' }] },
       'GET /api/sessions': { body: [] },
+      'GET /api/roadmap': { body: [] },
     });
     await expect(listScenarios()).resolves.toEqual([{ id: 'toy' }]);
     expect(lastInit(fetchMock)).toEqual({ url: '/api/scenarios', init: { method: 'GET' } });
     await expect(listSessions()).resolves.toEqual([]);
     expect(lastInit(fetchMock).url).toBe('/api/sessions');
+    await expect(getRoadmap()).resolves.toEqual([]);
+    expect(lastInit(fetchMock)).toEqual({ url: '/api/roadmap', init: { method: 'GET' } });
   });
 
   it('encodes ids in the path and file paths with URLSearchParams', async () => {

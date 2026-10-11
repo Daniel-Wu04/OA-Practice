@@ -69,6 +69,7 @@ This section is the one home for rulings. Other docs point here.
 | D54 | **Starting Practice before the L5 Start dialog:** each practice scenario card gets **Practice** and **Test** buttons; the "Unreliable junior" checkbox starts checked (D45). The server's own default for `unreliable` stays `false`, so API callers and existing tests are unchanged. | Daniel, 2026-10-11 (lead recommendation accepted). L5 moves both into the Start dialog (D46). |
 | D55 | **In-session coach questions are logged** as a server event `coach_question` (message id + text) in Learn and Practice, alongside `hint_open`; post-session questions are not. The grader gets a `<help_used>` section in Practice (hints per bug and level, coach questions, with times); `grader.md`: grade as usual, never lower a score for help, and the summary names the help used. | Lead ruling, 2026-10-11 (D43/D44 "recorded"). One timeline for the grader, the coach and the report. |
 | D56 | **One in-session coach prompt for Learn and Practice** with a `<mode>` section; in Practice the coach answers what was asked and stops, has no playbook, and never points at problems in the assistant's code (ask how they would check it instead). The D40 ladder applies in both. | Lead ruling, 2026-10-11. Catching AI mistakes unaided is what Practice measures. |
+| D57 | **Home (L5a):** the Start dialog pre-selects **Practice** (one click to Test); the unreliable toggle starts on. The roadmap replaces the separate Learn section: each topic row lists its learning scenario(s) with a Learn button (a scenario covering several topics appears under each). Practice/Test cards have one **Start** button, grouped by track (Amazon OA, then Meta); Recent sessions stay at the bottom. | Daniel, 2026-10-11 (default mode); layout per D38/D46/D47, lead ruling. |
 
 ## Architecture
 
@@ -180,7 +181,8 @@ One step at a time; each step's file list goes to Daniel for "go" first.
 | L1–L3 | Topics + scenario format, Learn mode (server + web), two learning scenarios and ladders for the four practice scenarios — built and verified (server 867 tests, web 420; headless UI walkthrough; coach leak test; 2 live coach calls). |
 | L4a | Coach follows the hint ladder (D40): request names each level and what is open/next per bug; `coach-live.md` ladder rules; 4/4 stand-ins and 1 live call within the ladder ([research/coach-standins.md](research/coach-standins.md)); server 870 tests, web 420. |
 | L4 | Practice mode (D41–D45, D53–D56): Practice/Test buttons, soft timer, Hints and Coach tabs, `coach_question` events, `<help_used>` for the grader, "Help used" on the report; stand-ins (coach 3/3, grader) and a headless-Chrome pass ([research/coach-standins.md](research/coach-standins.md)); server 884 tests, web 475. |
-| Next | L5 roadmap + polish, L6 live batch. |
+| L5a | Home (D46, D47, D57): `GET /api/roadmap` (marks from submitted sessions, never a practice scenario's id/title/topics), roadmap section with learned / practised / tested marks and Learn buttons, Practice & Test cards by track with one Start → Start dialog (Practice pre-selected, unreliable on). Session view drops practice topics (7d75cbd). Headless pass: marks light per mode. Server 895 tests, web 503. |
+| Next | L5b session + report layout (D48, D49), L5c app icon (D50), L6 live batch. |
 
 ## Build waves
 

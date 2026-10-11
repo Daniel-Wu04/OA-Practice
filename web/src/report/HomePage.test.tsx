@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ScenarioListItem, SessionSummary } from '@lp/shared';
+import type { RoadmapResponse, ScenarioListItem, SessionSummary } from '@lp/shared';
 import type { HomePageProps } from '../contracts';
 import { HomePage } from './HomePage';
 import { formatDateTime } from './format';
@@ -68,31 +68,102 @@ const learning: ScenarioListItem[] = [
   },
 ];
 
-function renderHome(props: Partial<HomePageProps> = {}) {
-  const onStart = vi.fn();
-  const onOpenSession = vi.fn();
-  render(
+const roadmap: RoadmapResponse = [
+  {
+    id: 'workflow',
+    title: 'The AI-assisted workflow',
+    blurb: 'Orient, plan, ask scoped questions.',
+    step: 0,
+    learningScenarios: [{ scenarioId: 'guard-walk', title: 'Guard walkthrough' }],
+    marks: { learned: true, practised: false, tested: false },
+  },
+  {
+    id: 'validation-guards',
+    title: 'Validation & guards',
+    blurb: 'Missing input, existence and ownership checks.',
+    step: 1,
+    learningScenarios: [{ scenarioId: 'guard-walk', title: 'Guard walkthrough' }],
+    marks: { learned: false, practised: false, tested: false },
+  },
+  {
+    id: 'async',
+    title: 'Async',
+    blurb: 'Missing await and ordering mistakes.',
+    step: 5,
+    learningScenarios: [],
+    marks: { learned: false, practised: false, tested: false },
+  },
+];
+
+function homeElement(props: Partial<HomePageProps>, onStart: HomePageProps['onStart'], onOpenSession: HomePageProps['onOpenSession']) {
+  return (
     <HomePage
       scenarios={scenarios}
       sessions={[]}
+      roadmap={roadmap}
       starting={false}
       onStart={onStart}
       onOpenSession={onOpenSession}
       {...props}
-    />,
+    />
   );
-  return { onStart, onOpenSession };
 }
 
+function renderHome(props: Partial<HomePageProps> = {}) {
+  const onStart = vi.fn();
+  const onOpenSession = vi.fn();
+  const { rerender } = render(homeElement(props, onStart, onOpenSession));
+  return {
+    onStart,
+    onOpenSession,
+    rerenderHome: (next: Partial<HomePageProps>) => rerender(homeElement({ ...props, ...next }, onStart, onOpenSession)),
+  };
+}
+
+/** The card's list item, found by its title heading. */
 function card(title: string): HTMLElement {
   return screen.getByRole('heading', { name: title }).closest('li') as HTMLElement;
 }
 
-describe('HomePage scenarios', () => {
+function practiceRegion() {
+  return within(screen.getByRole('region', { name: 'Practice & Test' }));
+}
+
+const all = [...scenarios, ...learning];
+
+describe('HomePage layout', () => {
+  it('shows Roadmap, then Practice & Test, then Recent sessions', () => {
+    renderHome({ scenarios: all });
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Roadmap',
+      'Practice & Test',
+      'Recent sessions',
+    ]);
+  });
+
+  it('has no separate Learn section and no session options checkbox', () => {
+    renderHome({ scenarios: all });
+    expect(screen.queryByRole('heading', { name: 'Learn' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Scenarios' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Practice|Test) / })).not.toBeInTheDocument();
+  });
+
+  it('renders the roadmap topics it is given', () => {
+    renderHome();
+    const section = within(screen.getByRole('region', { name: 'Roadmap' }));
+    expect(section.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      'The AI-assisted workflow',
+      'Validation & guards',
+      'Async',
+    ]);
+  });
+});
+
+describe('HomePage Practice & Test scenarios', () => {
   it('shows a card per scenario with summary, profile badge and minutes', () => {
     renderHome();
-    expect(screen.getByRole('heading', { name: 'Scenarios' })).toBeInTheDocument();
-
     const tasks = within(card('Tasks API'));
     expect(tasks.getByText('Fix two bugs in a small tasks API.')).toBeInTheDocument();
     expect(tasks.getByText('Amazon OA')).toBeInTheDocument();
@@ -103,67 +174,65 @@ describe('HomePage scenarios', () => {
     expect(cart.getByText('45 min')).toBeInTheDocument();
   });
 
-  it('greys an invalid scenario, shows its problem and gives it no Practice or Test button', () => {
+  it('groups the cards by track, Amazon OA first and then Meta, whatever the list order', () => {
+    renderHome({ scenarios: [scenarios[1]!, scenarios[0]!, scenarios[2]!] });
+    const region = practiceRegion();
+    expect(region.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Amazon OA', 'Meta']);
+    expect(region.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual([
+      'Tasks API',
+      'Broken scenario',
+      'Shopping cart',
+    ]);
+  });
+
+  it('leaves out a track with no scenarios', () => {
+    renderHome({ scenarios: [scenarios[1]!] });
+    expect(practiceRegion().getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Meta']);
+  });
+
+  it('lists only practice scenarios here; learning scenarios appear on the roadmap only', () => {
+    renderHome({ scenarios: all });
+    expect(practiceRegion().getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual([
+      'Tasks API',
+      'Broken scenario',
+      'Shopping cart',
+    ]);
+    expect(screen.queryByRole('heading', { name: 'Guard walkthrough' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Broken lesson' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start Guard walkthrough' })).not.toBeInTheDocument();
+  });
+
+  it('greys an invalid scenario, shows its problem and gives it no Start button', () => {
     renderHome();
     const broken = card('Broken scenario');
     expect(broken).toHaveAttribute('data-valid', 'false');
     expect(within(broken).getByText(/scenario\.json is not valid JSON/)).toBeInTheDocument();
     expect(within(broken).queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /^(Practice|Test) / })).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: /^Start / })).toHaveLength(2);
   });
 
-  it('has the unreliable checkbox checked by default', () => {
-    renderHome();
-    expect(screen.getByRole('checkbox', { name: /Unreliable junior \(plants subtle bugs in some answers\)/ })).toBeChecked();
-  });
-
-  it('gives each valid scenario a Practice and a Test button named after it', () => {
+  it('gives each valid scenario one Start button named after it', () => {
     renderHome();
     const tasks = within(card('Tasks API'));
-    expect(tasks.getAllByRole('button').map((b) => b.textContent)).toEqual(['Practice', 'Test']);
-    expect(tasks.getByRole('button', { name: 'Practice Tasks API' })).toBeInTheDocument();
-    expect(tasks.getByRole('button', { name: 'Test Tasks API' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Start / })).not.toBeInTheDocument();
+    expect(tasks.getAllByRole('button').map((b) => b.textContent)).toEqual(['Start']);
+    expect(tasks.getByRole('button', { name: 'Start Tasks API' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start Shopping cart' })).toBeInTheDocument();
   });
 
-  it('explains Practice and Test under the Scenarios heading', () => {
+  it('explains Practice and Test under the Practice & Test heading', () => {
     renderHome();
     const note =
       "Practice: the timer won't stop you, and hints and a coach are there on request (recorded, shown to the grader). Test: hard time limit, no help until you submit.";
-    const region = within(screen.getByRole('region', { name: 'Scenarios' }));
+    const region = practiceRegion();
     expect(region.getByText(note)).toBeInTheDocument();
-    const heading = region.getByRole('heading', { name: 'Scenarios' });
+    const heading = region.getByRole('heading', { name: 'Practice & Test' });
     expect(heading.compareDocumentPosition(region.getByText(note)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('starts Practice with unreliable on by default', async () => {
-    const { onStart } = renderHome();
-    await userEvent.click(screen.getByRole('button', { name: 'Practice Tasks API' }));
-    expect(onStart).toHaveBeenCalledExactlyOnceWith('tasks-api', { mode: 'practice', unreliable: true });
-  });
-
-  it('starts Test with unreliable on by default', async () => {
-    const { onStart } = renderHome();
-    await userEvent.click(screen.getByRole('button', { name: 'Test Shopping cart' }));
-    expect(onStart).toHaveBeenCalledExactlyOnceWith('cart', { mode: 'test', unreliable: true });
-  });
-
-  it('sends unreliable: false to both buttons once the checkbox is unticked', async () => {
-    const { onStart } = renderHome();
-    await userEvent.click(screen.getByRole('checkbox', { name: /Unreliable junior/ }));
-    expect(screen.getByRole('checkbox', { name: /Unreliable junior/ })).not.toBeChecked();
-    await userEvent.click(screen.getByRole('button', { name: 'Practice Shopping cart' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Test Shopping cart' }));
-    expect(onStart.mock.calls).toEqual([
-      ['cart', { mode: 'practice', unreliable: false }],
-      ['cart', { mode: 'test', unreliable: false }],
-    ]);
-  });
-
-  it('disables every Practice and Test button while starting', () => {
+  it('disables every Start button while starting', () => {
     renderHome({ starting: true });
-    const buttons = screen.getAllByRole('button', { name: /^(Practice|Test) / });
-    expect(buttons).toHaveLength(4);
+    const buttons = screen.getAllByRole('button', { name: /^Start / });
+    expect(buttons).toHaveLength(2);
     for (const button of buttons) {
       expect(button).toBeDisabled();
     }
@@ -173,75 +242,104 @@ describe('HomePage scenarios', () => {
     renderHome({ scenarios: [] });
     expect(screen.getByText('No scenarios found.')).toBeInTheDocument();
   });
+
+  it('shows the empty state when only learning scenarios exist', () => {
+    renderHome({ scenarios: learning });
+    expect(screen.getByText('No scenarios found.')).toBeInTheDocument();
+  });
 });
 
-describe('HomePage Learn section', () => {
-  const all = [...scenarios, ...learning];
-
-  it('sits above Scenarios with a one-line explanation', () => {
-    renderHome({ scenarios: all });
-    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(['Learn', 'Scenarios', 'Recent sessions']);
-    expect(
-      screen.getByText('Guided sessions: a step-by-step playbook, hints and a coach beside you. No timer, no score.'),
-    ).toBeInTheDocument();
+describe('HomePage Start dialog', () => {
+  it('is closed until a Start button is clicked, then opens for that scenario with Practice selected', async () => {
+    const { onStart } = renderHome();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Start Tasks API' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Start Tasks API' }));
+    expect(dialog.getByText('Time limit: 60 min')).toBeInTheDocument();
+    expect(dialog.getByRole('radio', { name: 'Practice' })).toBeChecked();
+    expect(dialog.getByRole('radio', { name: 'Test' })).not.toBeChecked();
+    expect(dialog.getByRole('checkbox', { name: /Unreliable junior/ })).toBeChecked();
+    expect(onStart).not.toHaveBeenCalled();
   });
 
-  it('lists only learning scenarios in Learn and only practice scenarios in Scenarios', () => {
-    renderHome({ scenarios: all });
-    const learn = within(screen.getByRole('region', { name: 'Learn' }));
-    expect(learn.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
-      'Guard walkthrough',
-      'Broken lesson',
-    ]);
-    const practice = within(screen.getByRole('region', { name: 'Scenarios' }));
-    expect(practice.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
-      'Tasks API',
-      'Shopping cart',
-      'Broken scenario',
-    ]);
-    expect(practice.getAllByRole('button', { name: /^(Practice|Test) / })).toHaveLength(4);
-    expect(learn.queryByRole('button', { name: /^(Practice|Test) / })).not.toBeInTheDocument();
+  it('starts Practice with unreliable on by default', async () => {
+    const { onStart } = renderHome();
+    await userEvent.click(screen.getByRole('button', { name: 'Start Tasks API' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start' }));
+    expect(onStart).toHaveBeenCalledExactlyOnceWith('tasks-api', { mode: 'practice', unreliable: true });
   });
 
-  it('shows the summary and the topic titles as chips', () => {
-    renderHome({ scenarios: all });
-    const guard = within(card('Guard walkthrough'));
-    expect(guard.getByText('Find a missing guard with a coach beside you.')).toBeInTheDocument();
-    const chips = guard.getByRole('list', { name: 'Topics' });
-    expect(within(chips).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'The AI-assisted workflow',
-      'Validation & guards',
-      'Boundaries',
-    ]);
+  it('starts Test with unreliable off once Test is chosen and the box unticked', async () => {
+    const { onStart } = renderHome();
+    await userEvent.click(screen.getByRole('button', { name: 'Start Shopping cart' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Start Shopping cart' }));
+    await userEvent.click(dialog.getByRole('radio', { name: 'Test' }));
+    await userEvent.click(dialog.getByRole('checkbox', { name: /Unreliable junior/ }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Start' }));
+    expect(onStart).toHaveBeenCalledExactlyOnceWith('cart', { mode: 'test', unreliable: false });
   });
 
-  it('starts a Learn session in learn mode, without the unreliable checkbox', async () => {
-    const { onStart } = renderHome({ scenarios: all });
+  it('closes on Cancel without starting', async () => {
+    const { onStart } = renderHome();
+    await userEvent.click(screen.getByRole('button', { name: 'Start Tasks API' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onStart).not.toHaveBeenCalled();
+  });
+
+  it('closes on Escape without starting', async () => {
+    const { onStart } = renderHome();
+    await userEvent.click(screen.getByRole('button', { name: 'Start Tasks API' }));
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onStart).not.toHaveBeenCalled();
+  });
+
+  it('opens fresh for the next scenario after a cancel (Practice selected, unreliable on)', async () => {
+    renderHome();
+    await userEvent.click(screen.getByRole('button', { name: 'Start Tasks API' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Test' }));
     await userEvent.click(screen.getByRole('checkbox', { name: /Unreliable junior/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Learn Guard walkthrough' }));
-    expect(onStart).toHaveBeenCalledExactlyOnceWith('guard-walk', { mode: 'learn' });
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Start Shopping cart' }));
+    expect(screen.getByRole('dialog', { name: 'Start Shopping cart' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Practice' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Unreliable junior/ })).toBeChecked();
   });
 
-  it('greys an invalid learning scenario and gives it no Learn button', () => {
-    renderHome({ scenarios: all });
-    const broken = card('Broken lesson');
-    expect(broken).toHaveAttribute('data-valid', 'false');
-    expect(within(broken).getByText(/hints\.json is missing/)).toBeInTheDocument();
-    expect(within(broken).queryByRole('button')).not.toBeInTheDocument();
+  it('stays open while starting, with its buttons disabled, and is usable again after a failed start', async () => {
+    const { onStart, rerenderHome } = renderHome();
+    await userEvent.click(screen.getByRole('button', { name: 'Start Tasks API' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Test' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Start' }));
+    expect(onStart).toHaveBeenCalledOnce();
+
+    rerenderHome({ starting: true });
+    const dialog = within(screen.getByRole('dialog', { name: 'Start Tasks API' }));
+    expect(dialog.getByRole('button', { name: 'Start' })).toBeDisabled();
+    expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+
+    rerenderHome({ starting: false });
+    expect(dialog.getByRole('button', { name: 'Start' })).toBeEnabled();
+    expect(dialog.getByRole('radio', { name: 'Test' })).toBeChecked();
+    await userEvent.click(dialog.getByRole('button', { name: 'Start' }));
+    expect(onStart).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('HomePage roadmap Learn', () => {
+  it('starts a Learn session in learn mode with no dialog', async () => {
+    const { onStart } = renderHome({ scenarios: all });
+    await userEvent.click(screen.getByRole('button', { name: 'Learn Guard walkthrough — Validation & guards' }));
+    expect(onStart).toHaveBeenCalledExactlyOnceWith('guard-walk', { mode: 'learn' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('disables the Learn buttons while starting', () => {
     renderHome({ scenarios: all, starting: true });
-    expect(screen.getByRole('button', { name: 'Learn Guard walkthrough' })).toBeDisabled();
-  });
-
-  it('is left out when there are no learning scenarios, and practice cards stay as they were', async () => {
-    const { onStart } = renderHome();
-    expect(screen.queryByRole('heading', { name: 'Learn' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Learn / })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Practice Tasks API' }));
-    expect(onStart).toHaveBeenCalledExactlyOnceWith('tasks-api', { mode: 'practice', unreliable: true });
+    const buttons = within(screen.getByRole('region', { name: 'Roadmap' })).getAllByRole('button');
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) expect(button).toBeDisabled();
   });
 });
 

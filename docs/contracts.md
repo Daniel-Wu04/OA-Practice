@@ -116,6 +116,7 @@ function loadJuniorSystemPrompt(profile: ProfileId): string;   // reads server/s
 | `GET /api/grader/:sessionId/report`, `POST …/explain` | integration | 2 |
 | `POST /api/grader/:sessionId/grade` | M8 (501 on the fake provider) | 3 |
 | `GET` / `POST /api/coach/:sessionId/messages` | coach (409 while a Test session is active — Learn and Practice sessions have the in-session coach (D35, D43); stored in `coach.jsonl`; an in-session question is also logged as `coach_question`) | post-M9, L2, L4 |
+| `GET /api/roadmap` | L5a → `RoadmapResponse` (topics in roadmap order, learning scenarios per topic, learned / practised / tested marks from submitted sessions; never a practice scenario's id, title or topics) | L5a |
 | `GET /api/learn/:sessionId` | L2, L4 (409 for a Test session) → `LearnStateResponse` (Practice: no playbook, no planted bugs, no bug topic/status while active) | L2, L4 |
 | `POST /api/learn/:sessionId/hints` | L2, L4 (404 unknown bug · 409 Test session / not active / all levels open / `planted` target in Practice) → `OpenHintResponse` | L2, L4 |
 

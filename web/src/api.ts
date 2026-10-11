@@ -16,6 +16,7 @@ import type {
   OpenHintRequest,
   OpenHintResponse,
   ReportResponse,
+  RoadmapResponse,
   RunTestsResponse,
   SaveFileRequest,
   SaveFileResponse,
@@ -83,6 +84,11 @@ export function eventsUrl(sessionId: string): string {
 
 export function listScenarios(): Promise<ListScenariosResponse> {
   return request('GET', '/api/scenarios');
+}
+
+/** The home page roadmap: one entry per topic with its learning scenarios and learned / practised / tested marks. */
+export function getRoadmap(): Promise<RoadmapResponse> {
+  return request('GET', '/api/roadmap');
 }
 
 export function createSession(body: CreateSessionRequest): Promise<CreateSessionResponse> {

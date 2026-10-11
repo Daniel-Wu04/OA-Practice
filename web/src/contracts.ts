@@ -8,6 +8,7 @@ import type {
   LearnStateResponse,
   PlantedBugView,
   PracticeHelpView,
+  RoadmapResponse,
   RevealedFlaw,
   ScenarioListItem,
   SessionEvent,
@@ -140,9 +141,31 @@ export interface HomePageProps {
   scenarios: ScenarioListItem[];
   /** Newest first. */
   sessions: SessionSummary[];
+  /** From GET /api/roadmap (D47). */
+  roadmap: RoadmapResponse;
   starting: boolean;
+  /** Learn: `{ mode: 'learn' }` from the roadmap. Practice/Test: what the Start dialog returns. */
   onStart: (scenarioId: string, settings: Partial<SessionSettings>) => void;
   onOpenSession: (sessionId: string) => void;
+}
+
+/** The roadmap section of the home page (web/src/report/Roadmap.tsx, D47). */
+export interface RoadmapProps {
+  topics: RoadmapResponse;
+  starting: boolean;
+  /** Starts a Learn session on a learning scenario. */
+  onLearn: (scenarioId: string) => void;
+}
+
+/**
+ * The Start dialog for a practice scenario (web/src/report/StartDialog.tsx, D46, D57): mode (Practice pre-selected
+ * or Test), the unreliable junior toggle (on by default, D45) and the time limit.
+ */
+export interface StartDialogProps {
+  scenario: ScenarioListItem;
+  starting: boolean;
+  onStart: (settings: { mode: 'practice' | 'test'; unreliable: boolean }) => void;
+  onCancel: () => void;
 }
 
 export interface ReportPageProps {

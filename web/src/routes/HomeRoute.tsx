@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import type { SessionSettings } from '@lp/shared';
-import { createSession, errorMessage, listScenarios, listSessions } from '../api';
+import { createSession, errorMessage, getRoadmap, listScenarios, listSessions } from '../api';
 import { useResource } from '../hooks/useResource';
 import { HomePage } from '../report';
 import { LoadError, Loading } from '../ui/LoadState';
 import { navigate, openSessionHash, sessionHash } from './navigate';
 
-const loadHome = () => Promise.all([listScenarios(), listSessions()]);
+const loadHome = () => Promise.all([listScenarios(), listSessions(), getRoadmap()]);
 
 export function HomeRoute() {
   const { state, reload } = useResource(loadHome, 'home');
@@ -15,7 +15,7 @@ export function HomeRoute() {
 
   if (state.status === 'loading') return <Loading />;
   if (state.status === 'error') return <LoadError error={state.error} onRetry={reload} />;
-  const [scenarios, sessions] = state.data;
+  const [scenarios, sessions, roadmap] = state.data;
 
   async function start(scenarioId: string, settings: Partial<SessionSettings>) {
     if (starting) return;
@@ -40,6 +40,7 @@ export function HomeRoute() {
       <HomePage
         scenarios={scenarios}
         sessions={sessions}
+        roadmap={roadmap}
         starting={starting}
         onStart={(scenarioId, settings) => void start(scenarioId, settings)}
         onOpenSession={(sessionId) => navigate(openSessionHash(sessions, sessionId))}

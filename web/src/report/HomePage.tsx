@@ -1,16 +1,20 @@
 import { useId, useState } from 'react';
 import type { ProfileId, ScenarioListItem, SessionSummary } from '@lp/shared';
 import type { HomePageProps } from '../contracts';
-import { topicTitle } from '../learn/labels';
 import { cx } from './cx';
 import { formatDateTime, formatOutcome } from './format';
 import { STATUS_LABELS } from './labels';
+import { Roadmap } from './Roadmap';
+import { StartDialog } from './StartDialog';
 import styles from './HomePage.module.css';
 
 const PROFILE_LABELS: Record<ProfileId, string> = {
   'amazon-oa': 'Amazon OA',
   meta: 'Meta',
 };
+
+/** Tracks in display order: Amazon OA, then Meta. */
+const TRACKS = Object.keys(PROFILE_LABELS) as ProfileId[];
 
 const RECENT_LIMIT = 5;
 const SCENARIOS_NOTE =
@@ -23,67 +27,20 @@ function ScenarioCard({
 }: {
   scenario: ScenarioListItem;
   starting: boolean;
-  onStart: (mode: 'practice' | 'test') => void;
+  onStart: () => void;
 }) {
   return (
     <li className={cx(styles.card, !scenario.valid && styles.invalid)} data-valid={scenario.valid}>
       <div className={styles.cardHead}>
-        <h3 className={styles.cardTitle}>{scenario.title}</h3>
+        <h4 className={styles.cardTitle}>{scenario.title}</h4>
         <span className={styles.badge}>{PROFILE_LABELS[scenario.profile]}</span>
       </div>
       <p className={styles.summary}>{scenario.summary}</p>
       <div className={styles.cardFoot}>
         <span className={styles.meta}>{scenario.timeLimitMinutes} min</span>
         {scenario.valid ? (
-          <div className={styles.actions}>
-            <button
-              type="button"
-              aria-label={`Practice ${scenario.title}`}
-              disabled={starting}
-              onClick={() => onStart('practice')}
-            >
-              Practice
-            </button>
-            <button type="button" aria-label={`Test ${scenario.title}`} disabled={starting} onClick={() => onStart('test')}>
-              Test
-            </button>
-          </div>
-        ) : (
-          <span className={styles.problem}>Unavailable: {scenario.problem ?? 'invalid scenario'}</span>
-        )}
-      </div>
-    </li>
-  );
-}
-
-function LearnCard({
-  scenario,
-  starting,
-  onStart,
-}: {
-  scenario: ScenarioListItem;
-  starting: boolean;
-  onStart: () => void;
-}) {
-  return (
-    <li className={cx(styles.card, !scenario.valid && styles.invalid)} data-valid={scenario.valid}>
-      <div className={styles.cardHead}>
-        <h3 className={styles.cardTitle}>{scenario.title}</h3>
-      </div>
-      <p className={styles.summary}>{scenario.summary}</p>
-      {scenario.topics && scenario.topics.length > 0 && (
-        <ul className={styles.topics} aria-label="Topics">
-          {scenario.topics.map((topic) => (
-            <li key={topic} className={styles.topic}>
-              {topicTitle(topic)}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className={styles.cardFoot}>
-        {scenario.valid ? (
-          <button type="button" aria-label={`Learn ${scenario.title}`} disabled={starting} onClick={onStart}>
-            Learn
+          <button type="button" aria-label={`Start ${scenario.title}`} disabled={starting} onClick={onStart}>
+            Start
           </button>
         ) : (
           <span className={styles.problem}>Unavailable: {scenario.problem ?? 'invalid scenario'}</span>
@@ -107,59 +64,43 @@ function RecentSessionRow({ session, onOpen }: { session: SessionSummary; onOpen
   );
 }
 
-export function HomePage({ scenarios, sessions, starting, onStart, onOpenSession }: HomePageProps) {
-  const [unreliable, setUnreliable] = useState(true);
-  const learnId = useId();
+export function HomePage({ scenarios, sessions, roadmap, starting, onStart, onOpenSession }: HomePageProps) {
+  const [startingId, setStartingId] = useState<string | null>(null);
   const scenariosId = useId();
   const recentId = useId();
   const recent = sessions.slice(0, RECENT_LIMIT);
-  const learning = scenarios.filter((scenario) => scenario.kind === 'learning');
   const practice = scenarios.filter((scenario) => scenario.kind !== 'learning');
+  const tracks = TRACKS.map((profile) => ({
+    profile,
+    scenarios: practice.filter((scenario) => scenario.profile === profile),
+  })).filter((track) => track.scenarios.length > 0);
+  const dialogScenario = scenarios.find((scenario) => scenario.id === startingId);
 
   return (
     <div className={styles.page}>
-      {learning.length > 0 && (
-        <section aria-labelledby={learnId}>
-          <h2 id={learnId}>Learn</h2>
-          <p className={styles.sectionNote}>
-            Guided sessions: a step-by-step playbook, hints and a coach beside you. No timer, no score.
-          </p>
-          <ul className={styles.cards}>
-            {learning.map((scenario) => (
-              <LearnCard
-                key={scenario.id}
-                scenario={scenario}
-                starting={starting}
-                onStart={() => onStart(scenario.id, { mode: 'learn' })}
-              />
-            ))}
-          </ul>
-        </section>
-      )}
+      <Roadmap topics={roadmap} starting={starting} onLearn={(id) => onStart(id, { mode: 'learn' })} />
 
       <section aria-labelledby={scenariosId}>
-        <h2 id={scenariosId}>Scenarios</h2>
+        <h2 id={scenariosId}>Practice &amp; Test</h2>
         <p className={styles.sectionNote}>{SCENARIOS_NOTE}</p>
-        <fieldset className={styles.options}>
-          <legend>Session options</legend>
-          <label className={styles.checkbox}>
-            <input type="checkbox" checked={unreliable} onChange={(e) => setUnreliable(e.target.checked)} />
-            Unreliable junior (plants subtle bugs in some answers)
-          </label>
-        </fieldset>
-        {practice.length === 0 ? (
+        {tracks.length === 0 ? (
           <p className={styles.empty}>No scenarios found.</p>
         ) : (
-          <ul className={styles.cards}>
-            {practice.map((scenario) => (
-              <ScenarioCard
-                key={scenario.id}
-                scenario={scenario}
-                starting={starting}
-                onStart={(mode) => onStart(scenario.id, { mode, unreliable })}
-              />
-            ))}
-          </ul>
+          tracks.map((track) => (
+            <div key={track.profile}>
+              <h3 className={styles.trackTitle}>{PROFILE_LABELS[track.profile]}</h3>
+              <ul className={styles.cards}>
+                {track.scenarios.map((scenario) => (
+                  <ScenarioCard
+                    key={scenario.id}
+                    scenario={scenario}
+                    starting={starting}
+                    onStart={() => setStartingId(scenario.id)}
+                  />
+                ))}
+              </ul>
+            </div>
+          ))
         )}
       </section>
 
@@ -179,6 +120,15 @@ export function HomePage({ scenarios, sessions, starting, onStart, onOpenSession
           </ul>
         )}
       </section>
+
+      {dialogScenario && (
+        <StartDialog
+          scenario={dialogScenario}
+          starting={starting}
+          onStart={(settings) => onStart(dialogScenario.id, settings)}
+          onCancel={() => setStartingId(null)}
+        />
+      )}
     </div>
   );
 }

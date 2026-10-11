@@ -14,3 +14,4 @@ export { buildMetricsInput } from './metricsInput';
 export { resolveFile } from './paths';
 export { computeLearnState, getLearnState, openHint } from './learn';
 export type { LearnStateInput } from './learn';
+export { getRoadmap } from './roadmap';

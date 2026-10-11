@@ -6,6 +6,7 @@ import type { ExplainBlock } from './grader';
 import type { TokenUsage } from './provider';
 import type { FlawOutcome, MutationOperator } from './flaws';
 import type { LearnStateResponse, PracticeHelpView } from './learn';
+import type { TopicId } from './topics';
 
 /**
  * HTTP contract between web/ and server/. All bodies are JSON; errors are ApiError with a 4xx/5xx status.
@@ -55,6 +56,25 @@ export interface CreateSessionResponse {
 
 // GET /api/sessions — newest first
 export type ListSessionsResponse = SessionSummary[];
+
+// GET /api/roadmap — the home page roadmap (PLAN.md D34, D47), one entry per topic in `TOPICS` order.
+export interface RoadmapTopic {
+  id: TopicId;
+  title: string;
+  blurb: string;
+  /** The D34 roadmap step (0 = the AI-assisted workflow). */
+  step: number;
+  /** Learning scenarios whose manifest lists this topic, in scenario-list order. Never a practice scenario. */
+  learningScenarios: { scenarioId: string; title: string }[];
+  /**
+   * Lit when at least one session in that mode ended with `endReason: 'submitted'` on a scenario whose manifest
+   * lists this topic: learned = Learn, practised = Practice, tested = Test (a summary without a mode is Test).
+   * Abandoned and timed-out sessions, active sessions and sessions whose scenario no longer exists never count.
+   * Computed on the server, so a practice scenario's topics never reach the client except through a lit mark.
+   */
+  marks: { learned: boolean; practised: boolean; tested: boolean };
+}
+export type RoadmapResponse = RoadmapTopic[];
 
 // GET /api/sessions/:id
 export interface SessionView {
