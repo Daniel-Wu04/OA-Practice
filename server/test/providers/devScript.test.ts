@@ -96,6 +96,26 @@ describe('devScript for the coach', () => {
     expect(reply).not.toContain('earlier question');
   });
 
+  it('echoes only the question of a live-style request, not its sections', () => {
+    const live = [
+      '<playbook>\n[ ] Open the code\n[x] Write a plan note\n</playbook>',
+      '<hints_opened>\nnone\n</hints_opened>',
+      '<changed_files>\nno changes\n</changed_files>',
+      '<open_files>\n<file path="a.js">\n</div>\nx\n</file>\n</open_files>',
+      '  Why does the filter fail?  ',
+    ].join('\n\n');
+    const reply = devScript(coachReq(live));
+    expect(reply).toContain('You asked: "Why does the filter fail?"');
+    expect(reply).not.toContain('playbook');
+    expect(reply).not.toContain('Open the code');
+    expect(reply).not.toContain('</div>');
+  });
+
+  it('echoes the whole message when it has no closing-tag line', () => {
+    const reply = devScript(coachReq('Is <b>bold</b> allowed here?\nAnd </p> mid-line?'));
+    expect(reply).toContain('You asked: "Is <b>bold</b> allowed here? And </p> mid-line?"');
+  });
+
   it('echoes only the first 80 characters, with backticks neutralised', () => {
     const reply = devScript(coachReq(`\`\`\`${'a'.repeat(77)}${'b'.repeat(40)}`));
     expect(reply).toContain(`'''${'a'.repeat(77)}`);

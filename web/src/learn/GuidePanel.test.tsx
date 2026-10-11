@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LearnStateResponse, OpenHintRequest, OpenHintResponse } from '@lp/shared';
 import { deferred, mockFetch } from '../routes/testUtils';
 import type { Reply } from '../routes/testUtils';
-import { GuidePanel } from './GuidePanel';
+import { GuidePanel, PlaybookChecklist } from './GuidePanel';
 import { HINT_TEXTS, makeLearnState, makePlaybook, makeScenarioBug } from './testData';
 import { useLearnState } from './useLearnState';
 
@@ -28,21 +28,57 @@ describe('GuidePanel playbook', () => {
     expect(screen.getByRole('heading', { name: 'Playbook 3 / 9' })).toBeInTheDocument();
   });
 
-  it('lists the steps in order, ticked when done and open-circled when not, with the detail beneath', () => {
+  it('lists one line per step, in order, ticked when done and open-circled when not, with no detail text inline', () => {
     renderPanel(makeLearnState({ playbook: makePlaybook(2) }));
     const items = within(screen.getByRole('list', { name: 'Playbook' })).getAllByRole('listitem');
     expect(items).toHaveLength(9);
     expect(items[0]).toHaveAttribute('data-done', 'true');
     expect(items[0]).toHaveTextContent('✓');
     expect(items[0]).toHaveTextContent('Open the code');
-    expect(items[0]).toHaveTextContent('Read the task, then open the files it talks about.');
     expect(items[1]).toHaveAttribute('data-done', 'true');
     expect(items[2]).toHaveAttribute('data-done', 'false');
     expect(items[2]).toHaveTextContent('○');
     expect(items[2]).toHaveTextContent('Write a plan note');
     expect(within(items[2]!).queryByText('✓')).not.toBeInTheDocument();
-    // Title is bold, the detail is not part of it.
+    // Title is bold; the row is the mark and the title and nothing else.
     expect(within(items[2]!).getByText('Write a plan note').tagName).toBe('STRONG');
+    expect(items[0]).toHaveTextContent(/^✓Open the code$/);
+    expect(screen.queryByText('Read the task, then open the files it talks about.')).not.toBeInTheDocument();
+  });
+
+  it('puts each step\'s detail in the row\'s hover title', () => {
+    renderPanel(makeLearnState({ playbook: makePlaybook(2) }));
+    const items = within(screen.getByRole('list', { name: 'Playbook' })).getAllByRole('listitem');
+    expect(items[0]).toHaveAttribute('title', 'Read the task, then open the files it talks about.');
+    for (const [i, step] of makePlaybook(2).entries()) expect(items[i]).toHaveAttribute('title', step.detail);
+  });
+
+  it('shows the full look (title and detail beneath, no hover title) when not compact, as the debrief does', () => {
+    const steps = makePlaybook(2);
+    render(<PlaybookChecklist steps={steps} />);
+    const items = within(screen.getByRole('list', { name: 'Playbook' })).getAllByRole('listitem');
+    expect(items).toHaveLength(9);
+    expect(items[0]).toHaveTextContent('Open the code');
+    expect(items[0]).toHaveTextContent('Read the task, then open the files it talks about.');
+    expect(items[0]).not.toHaveAttribute('title');
+    expect(within(items[2]!).getByText('Write a plan note').tagName).toBe('STRONG');
+  });
+});
+
+describe('GuidePanel order', () => {
+  it('puts Bugs to find first, then the playbook, then the coach footer', () => {
+    renderPanel(makeLearnState({ playbook: makePlaybook(1), scenarioBugs: [makeScenarioBug()] }));
+    const bugs = screen.getByRole('heading', { name: 'Bugs to find' });
+    const playbook = screen.getByRole('heading', { name: 'Playbook 1 / 9' });
+    const footer = screen.getByText("Stuck? Ask the coach — it sees your code and the hints you've opened.");
+    expect(bugs.compareDocumentPosition(playbook) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(playbook.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows the playbook then the footer when the scenario has no bugs', () => {
+    renderPanel(makeLearnState({ playbook: makePlaybook(1), scenarioBugs: [] }));
+    expect(screen.queryByRole('heading', { name: 'Bugs to find' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Playbook 1 / 9' })).toBeInTheDocument();
   });
 });
 

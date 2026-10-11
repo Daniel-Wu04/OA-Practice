@@ -42,6 +42,21 @@
   gap: 8px;
 }
 
+/* One line per step: the detail is the row's hover title. */
+.stepsCompact {
+  gap: 4px;
+}
+
+.stepsCompact .step {
+  align-items: center;
+}
+
+.stepsCompact .stepTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .mark {
   flex: none;
   width: 1.2em;

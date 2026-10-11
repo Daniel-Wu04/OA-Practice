@@ -19,6 +19,7 @@ beforeAll(assertToyInstalled);
 afterAll(removeTmpDirs);
 
 const COACH_MODEL = 'coach-model-from-config';
+const FAKE_COACH_MODEL = 'fake-coach';
 const ACTIVE_ERROR = { error: 'The coach is available once the session has ended' };
 
 /** The final run is stubbed: these tests are about the coach, not Jest. */
@@ -126,13 +127,13 @@ describe('after the session has ended', () => {
     expect(first.status, JSON.stringify(first.body)).toBe(200);
     const one = first.body as SendCoachMessageResponse;
     expect(one.prompt).toEqual({ messageId: 'c1', role: 'user', text: 'Why did the hidden tests fail?', at: expect.any(String) });
-    expect(one.response).toMatchObject({ messageId: 'k1', role: 'assistant', text: 'Coach answer 1', model: COACH_MODEL });
+    expect(one.response).toMatchObject({ messageId: 'k1', role: 'assistant', text: 'Coach answer 1', model: FAKE_COACH_MODEL });
     expect(one.response.usage?.inputTokens).toBeGreaterThan(0);
     expect(one.response.usage?.outputTokens).toBeGreaterThan(0);
 
     const [call] = coachCalls(test);
     if (!call) throw new Error('expected a coach call');
-    expect(call).toMatchObject({ purpose: 'coach', model: COACH_MODEL, maxTokens: 4096 });
+    expect(call).toMatchObject({ purpose: 'coach', model: FAKE_COACH_MODEL, maxTokens: 4096 });
     expect(call.messages).toEqual([{ role: 'user', content: 'Why did the hidden tests fail?' }]);
     expect(call.system.startsWith(`${loadCoachSystemPrompt()}\n\n<task>\n`)).toBe(true);
     const positions = SECTIONS.map((tag) => call.system.indexOf(`\n<${tag}>\n`));
@@ -158,7 +159,7 @@ describe('after the session has ended', () => {
     expect(second.status, JSON.stringify(second.body)).toBe(200);
     const two = second.body as SendCoachMessageResponse;
     expect(two.prompt.messageId).toBe('c2');
-    expect(two.response).toMatchObject({ messageId: 'k2', text: 'Coach answer 2', model: COACH_MODEL });
+    expect(two.response).toMatchObject({ messageId: 'k2', text: 'Coach answer 2', model: FAKE_COACH_MODEL });
     const secondCall = coachCalls(test)[1];
     expect(secondCall?.messages).toEqual([
       { role: 'user', content: 'Why did the hidden tests fail?' },
@@ -217,6 +218,48 @@ describe('after the session has ended', () => {
     expect(coachCalls(test)[1]?.system).toContain(
       '<grader_report>\nSummary: A steady session.\napproach: 3/4 — Read the task first.\nverification: 2/4 — Ran tests late.\n</grader_report>',
     );
+  });
+});
+
+describe('the coach model id', () => {
+  /** Makes the app's provider report itself as the real one; the wrapped FakeProvider still records the calls. */
+  function asRealProvider(test: TestApp): void {
+    const inner = test.provider;
+    test.services.provider = { name: 'anthropic-api', complete: (req, signal) => inner.complete(req, signal) };
+  }
+
+  const modelOf = (res: request.Response) => (res.body as SendCoachMessageResponse).response.model;
+
+  it('is fake-coach on the fake provider, not the configured model, after the session', async () => {
+    const test = await coachApp();
+    const id = await endedSession(test);
+    const sent = await ask(test, id, 'Why?');
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+    expect(modelOf(sent)).toBe(FAKE_COACH_MODEL);
+    expect(coachCalls(test)[0]?.model).toBe(FAKE_COACH_MODEL);
+  });
+
+  it('is the configured model on a real provider, after the session', async () => {
+    const test = await coachApp();
+    asRealProvider(test);
+    const id = await endedSession(test);
+    const sent = await ask(test, id, 'Why?');
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+    expect(modelOf(sent)).toBe(COACH_MODEL);
+    expect(coachCalls(test)[0]?.model).toBe(COACH_MODEL);
+  });
+
+  it('is fake-coach on the fake provider and the configured model on a real one, in a Learn session', async () => {
+    for (const real of [false, true]) {
+      const test = await coachApp();
+      if (real) asRealProvider(test);
+      await addLearningToy(test.dataDir);
+      const id = (await createSession(test.app, { scenarioId: 'toy-learn' })).summary.sessionId;
+      const sent = await ask(test, id, 'Where do I start?');
+      expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+      expect(modelOf(sent), real ? 'real' : 'fake').toBe(real ? COACH_MODEL : FAKE_COACH_MODEL);
+      expect(coachCalls(test)[0]?.model, real ? 'real' : 'fake').toBe(real ? COACH_MODEL : FAKE_COACH_MODEL);
+    }
   });
 });
 
@@ -332,11 +375,11 @@ describe('in a Learn session: the in-session coach (D35)', () => {
     const first = await ask(test, id, 'Where should I start?');
     expect(first.status, JSON.stringify(first.body)).toBe(200);
     expect((first.body as SendCoachMessageResponse).prompt).toMatchObject({ messageId: 'c1', text: 'Where should I start?' });
-    expect((first.body as SendCoachMessageResponse).response).toMatchObject({ messageId: 'k1', text: 'Coach answer 1', model: COACH_MODEL });
+    expect((first.body as SendCoachMessageResponse).response).toMatchObject({ messageId: 'k1', text: 'Coach answer 1', model: FAKE_COACH_MODEL });
 
     const [call] = coachCalls(test);
     if (!call) throw new Error('expected a coach call');
-    expect(call).toMatchObject({ purpose: 'coach', model: COACH_MODEL, cache: 'system', maxTokens: 4096 });
+    expect(call).toMatchObject({ purpose: 'coach', model: FAKE_COACH_MODEL, cache: 'system', maxTokens: 4096 });
     expect(call.system).toBe(loadCoachLiveSystemPrompt());
     expect(call.systemContext).toBe(`<task>\n${(await toyFile('starter/README.md')).trimEnd()}\n</task>`);
     expect(call.messages).toHaveLength(1);

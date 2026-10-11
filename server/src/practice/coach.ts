@@ -25,6 +25,11 @@ const MAX_TEXT_CHARS = 4_000;
 const MAX_QUESTIONS = 40;
 const PROVIDER_TIMEOUT_MS = 120_000;
 
+/** A real provider needs a real model id; the fake one keeps `fake-coach`, as the junior keeps `fake-junior`. */
+function coachModelFor(services: PracticeServices): string {
+  return services.provider.name === 'fake' ? 'fake-coach' : services.coachModel;
+}
+
 /**
  * 404 for an unknown session; 409 while it is active (the post-session coach sees every secret) — except in
  * Learn mode, whose in-session coach (D35) gets only what the candidate has seen.
@@ -81,7 +86,7 @@ async function coachInput(
     services.store.readExplainAnswers(summary.sessionId),
   ]);
   return {
-    model: services.coachModel,
+    model: coachModelFor(services),
     taskText: input.taskText,
     stages: scenario.manifest.stages.map(({ title, description }) => ({ title, description })),
     answerKey: answerKeyFor(notes, input),
@@ -123,7 +128,7 @@ async function liveCoachInput(
   const stageIndex = manifest.stages.findIndex((s) => s.id === currentStageId(learn.events, manifest));
   const stage = manifest.stages[stageIndex];
   return {
-    model: services.coachModel,
+    model: coachModelFor(services),
     taskText: stripTrailingNewlines(taskText),
     stage: stage && { index: stageIndex, total: manifest.stages.length, title: stage.title, description: stage.description },
     learn: computeLearnState(learn),
