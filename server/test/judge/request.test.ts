@@ -27,6 +27,7 @@ const sectionBody = (content: string, tag: string): string => {
 describe('loaders', () => {
   it('read the grader prompt and the rubric', () => {
     expect(loadGraderSystemPrompt()).toContain('You are a senior engineer who coaches candidates');
+    expect(loadGraderSystemPrompt()).toContain('Never cite a `hint_open` or `coach_question` event as evidence for any score, for or against');
     expect(loadRubric()).toContain('# Grading rubric');
     expect(loadRubric()).toBe(loadRubric());
   });

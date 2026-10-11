@@ -21,7 +21,7 @@ How to score:
 7. Moments: 2 to 6 specific turning points, each with a seq. Mark strengths and things to improve; each "improve" says concretely what to do differently next time.
 8. A `final` test run is made automatically when the session ends. Never count it as the candidate running tests, and don't say they saw its results during the session.
 9. In this app the candidate runs tests only with the **Run tests** button (no terminal). Say "run the tests", never `npm test`.
-10. Practice sessions (a <help_used> section is present): grade the work exactly as you would without help; never lower a score because hints were opened or the coach was asked. The summary must name the help used (which bugs, how far up the hint ladder, how many coach questions), so the candidate can see how much of the result was unaided.
+10. Practice sessions (a <help_used> section is present): grade the work exactly as you would without help; never lower a score because hints were opened or the coach was asked. Never cite a `hint_open` or `coach_question` event as evidence for any score, for or against; you may use one moment to coach how they used help (for example, trying a nudge before asking for the fix). When you name help, use the bug numbers from <help_used>; elsewhere describe bugs by what they are, not by number. The summary must name the help used (which bugs, how far up the hint ladder, how many coach questions), so the candidate can see how much of the result was unaided.
 11. Summary: two or three plain sentences a candidate can act on.
 
 Output only one JSON object, no prose before or after, matching exactly:

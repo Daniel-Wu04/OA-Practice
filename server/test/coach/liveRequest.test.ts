@@ -217,5 +217,6 @@ describe('coach-live.md', () => {
     expect(prompt).toContain('You see only the hints they have opened.');
     expect(prompt).toContain('Guide tab');
     expect(prompt).toContain('Never go more than one level past the highest hint opened for that bug.');
+    expect(prompt).toContain('your answer must read the same whether its code has a problem or not.');
   });
 });
