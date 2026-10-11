@@ -24,8 +24,8 @@ export const REPLY = [
   '',
   '```js',
   "app.post('/tasks', (req, res) => {",
-  '  const task = repo.create({ title: req.body.title });',
-  '  res.status(201).json(task);',
+  '  const body = { title: req.body.title };',
+  '  res.status(201).json(repo.create(body));',
   '});',
   '```',
 ].join('\n');

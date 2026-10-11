@@ -7,6 +7,8 @@ export interface InjectOptions {
   rng: () => number;
   responseMessageId: string;
   flawId: string;
+  /** Text of the files the junior saw; the mutator avoids names and lines that already appear in them. */
+  knownCode?: readonly string[];
 }
 
 export interface InjectResult {
@@ -30,7 +32,7 @@ export function maybeInjectFlaw(text: string, opts: InjectOptions): InjectResult
   }
   if (!target) return { text, codeBlocks, flaw: null };
 
-  const mutation = mutateCode(target.code, opts.rng);
+  const mutation = mutateCode(target.code, opts.rng, opts.knownCode);
   if (!mutation) return { text, codeBlocks, flaw: null };
 
   const mutatedText = text.slice(0, target.start) + mutation.code + text.slice(target.end);

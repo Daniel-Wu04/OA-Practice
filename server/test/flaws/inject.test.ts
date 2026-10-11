@@ -133,6 +133,19 @@ describe('maybeInjectFlaw', () => {
     expect(a).toEqual(b);
   });
 
+  it('hands knownCode to the mutator: a rename that collides with a known name is not chosen', () => {
+    const text = ['```js', 'const task = repo.findById(id);', 'repo.remove(task);', '```'].join('\n');
+    const without = maybeInjectFlaw(text, opts(() => 0));
+    expect(without.flaw).toMatchObject({
+      operator: 'hallucinated-method',
+      mutatedLine: 'const task = repo.getById(id);',
+    });
+
+    const known = maybeInjectFlaw(text, { ...opts(() => 0), knownCode: ['class Repo { getById(id) {} }'] });
+    expect(known.flaw).toMatchObject({ operator: 'hallucinated-method', mutatedLine: 'repo.delete(task);' });
+    expect(known.text).toContain('const task = repo.findById(id);');
+  });
+
   it('handles a ~~~ block and a language-less block', () => {
     const text = 'Try:\n~~~\nif (user) {\n  go();\n}\n~~~\n';
     const result = maybeInjectFlaw(text, opts(() => 0));

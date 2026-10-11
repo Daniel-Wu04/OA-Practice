@@ -14,7 +14,13 @@ export type MutationOperator =
   /** `if (x)` → `if (!x)` or `if (!x)` → `if (x)`. */
   | 'invert-condition'
   /** `&&` ↔ `||` */
-  | 'swap-logical';
+  | 'swap-logical'
+  /** One operand removed from an early-exit `||` guard or an `&&` filter predicate. */
+  | 'drop-guard'
+  /** A test matcher swapped for a weaker one the wrong value still satisfies. */
+  | 'weaken-assertion'
+  /** A member call renamed to a plausible method that does not exist in the code the junior saw. */
+  | 'hallucinated-method';
 
 export const MUTATION_OPERATORS: readonly MutationOperator[] = [
   'flip-comparison',
@@ -23,6 +29,9 @@ export const MUTATION_OPERATORS: readonly MutationOperator[] = [
   'drop-await',
   'invert-condition',
   'swap-logical',
+  'drop-guard',
+  'weaken-assertion',
+  'hallucinated-method',
 ];
 
 /** Stored only in `<session>/flaws.json` — never in events.jsonl and never sent to the UI before the session ends. */

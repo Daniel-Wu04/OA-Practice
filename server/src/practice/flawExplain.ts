@@ -15,6 +15,12 @@ const WHAT_CHANGED: Record<Exclude<MutationOperator, 'flip-comparison'>, string>
     'The AI dropped an `await`, so the code works with a Promise instead of its result: values come back missing and errors go uncaught.',
   'invert-condition': 'The AI flipped an `if` condition, so that branch runs in exactly the wrong cases.',
   'swap-logical': 'The AI swapped `&&` and `||`: "both must be true" became "either is enough", or the reverse.',
+  'drop-guard':
+    'The AI left one check out of a guard or filter, so input it should reject — or items it should skip — now gets through. The happy path still works, which is why this is easy to miss.',
+  'weaken-assertion':
+    'The AI weakened a test assertion, so the test still passes when the code returns the wrong value. A green run no longer proves the behaviour.',
+  'hallucinated-method':
+    'The AI called a method that does not exist in this code. The name looks plausible, but the line fails ("is not a function", or a type error) the first time it runs.',
 };
 
 const WHAT_IT_MEANT: Record<FlawOutcome, string> = {

@@ -197,6 +197,7 @@ export function sendJuniorMessage(
           rng: services.rng,
           responseMessageId: responseId,
           flawId: `f-${(await store.readFlaws(sessionId)).length + 1}`,
+          knownCode: contextFiles.map((f) => f.content),
         })
       : { text: result.text, codeBlocks: extractCodeBlocks(result.text), flaw: null };
 
