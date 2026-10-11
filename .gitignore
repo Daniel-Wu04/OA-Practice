@@ -10,4 +10,5 @@ coverage/
 
 # local, per-checkout session notes
 .claude/lab-log.md
+.claude/STATUS.md
 CLAUDE.local.md

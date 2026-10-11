@@ -39,6 +39,9 @@ This section is the one home for rulings. Other docs point here.
 | D24 | After a session ends, the report **reveals every planted AI bug** (should-be vs AI-wrote line, plain-language explanation, outcome) and offers the scenario's **answer key** behind a spoiler toggle. | Daniel, 2026-10-10: "show the bug, and an explanation, but keep it easy to understand". Explanations are deterministic templates — no model call. |
 | D25 | A **coach chat** on the report page, available only after a session ends: sees the log, diffs, answer key and grader report; plain-language answers; Sonnet 5.5; 40 questions per session. | Daniel, 2026-10-10: "let me ask questions in a chat agent in the app". Session material goes in the system prompt so caching makes follow-ups cheap. |
 | D26 | All development and testing runs on the fake provider and stand-in subagents; **live API calls happen once, at the end**, each shown to Daniel first. | Daniel, 2026-10-10. Restates D8 for the remaining work. |
+| D27 | **Native macOS app** `Local Practice.app` (Swift + WebKit, built with the installed Xcode `swiftc`, no new npm dependency): opening it starts the server as a child process and shows the site in its own window; closing the window or ⌘Q stops the server; the server also exits if the app dies. The server serves the built web app in this mode. `pnpm app:build` builds and installs into `~/Applications`. Links open in the default browser; a port already in use is reported, not doubled. | Daniel, 2026-10-10: "open and close with this app". A Chrome `--app` window was rejected: Chrome keeps running after its last window closes, so it can't own the server's lifecycle. |
+| D28 | **Research check, then 3 more planted-bug operators:** a researcher ranks which AI mistakes AI-assisted rounds actually expect candidates to catch; then add deterministic operators `drop-guard` (remove a validation/not-found check), `weaken-assertion` (when the AI writes a test), `hallucinated-method` (a plausible non-existent method). Over-engineering and inefficient approaches are left to the model, not planted. | Daniel, 2026-10-10, after asking whether planted bugs match what's tested: today's 6 operators cover one reported category (subtle slips) only. |
+| D29 | **In-app scenario generator deferred.** New scenarios keep coming from Opus agents in Claude Code sessions (on the plan, validated, spoiler-free). | Daniel, 2026-10-10: "in app gen later". |
 
 ## Architecture
 
@@ -120,7 +123,7 @@ shared/   TypeScript types: scenario.json schema, log events, provider interface
 | M8 | API provider | Key in `.env` (server only); the first live calls are reviewed one by one; usage shown per call; runaway guards tested. |
 | M9 | Meta profile | Multi-stage scenarios with test-gated stages, whole-repo context, a "no AI in stage 1" switch, end-of-session probes. |
 
-**Later, only after M9:** an in-app scenario generator (Opus via API), interviewer mode, a Gen AI fluency drill.
+**Later, only after M9:** an in-app scenario generator (Opus via API; deferred by D29), interviewer mode, a Gen AI fluency drill.
 
 ### Status (2026-10-10)
 
@@ -131,6 +134,8 @@ shared/   TypeScript types: scenario.json schema, log events, provider interface
 | M7 | Stand-in grader check passed ([research/grader-standins.md](research/grader-standins.md)). |
 | M8 | Provider code built and tested against a mocked SDK. **No live call has been made; the first ones wait for Daniel's OK** (D8). |
 | Scenarios | 4 practice scenarios in `~/.local-practice/scenarios/` (2 Amazon-style, 2 Meta-style), all passing `pnpm validate`. |
+| After M9 | Sonnet junior default (D23), bug reveal + answer key (D24), coach chat (D25) built and verified (server 556 tests, web 315); stand-in checks in research/junior-standins.md and research/coach-standins.md. |
+| Next | D28 research check → 3 new planted-bug operators; D27 native app. Live API calls last (D26). |
 
 ## Build waves
 
