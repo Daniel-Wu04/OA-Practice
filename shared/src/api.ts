@@ -59,6 +59,7 @@ export type ListSessionsResponse = SessionSummary[];
 // GET /api/sessions/:id
 export interface SessionView {
   summary: SessionSummary;
+  /** `topics` is `[]` unless the scenario is a learning one: a practice scenario's topics would hint at its bugs (D47, D53). */
   manifest: ScenarioManifest;
   /** Contents of manifest.taskFile. */
   taskText: string;

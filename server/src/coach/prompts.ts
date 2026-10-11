@@ -25,7 +25,7 @@ export function loadCoachSystemPrompt(): string {
   return loadPrompt('coach.md', 'coach system prompt');
 }
 
-/** Reads `server/src/coach/prompts/coach-live.md` (trimmed, cached): the in-session coach (Learn mode, D35). */
+/** Reads `server/src/coach/prompts/coach-live.md` (trimmed, cached): the in-session coach (Learn and Practice modes, D35, D43). */
 export function loadCoachLiveSystemPrompt(): string {
   return loadPrompt('coach-live.md', 'live coach system prompt');
 }

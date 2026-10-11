@@ -14,9 +14,11 @@ export async function getSessionView(services: PracticeServices, sessionId: stri
     readTaskText(scenario),
     listFiles(workspaceDir(services, sessionId), manifest),
   ]);
+  // A practice scenario's topics hint at its bugs, so only a learning scenario sends them (D47, D53).
+  const visibleManifest = manifest.kind === 'learning' ? manifest : { ...manifest, topics: [] };
   return {
     summary,
-    manifest,
+    manifest: visibleManifest,
     taskText,
     files,
     currentStageId: currentStageId(events, manifest),

@@ -19,7 +19,7 @@ const DEFAULT_MAX_TOKENS = 4096;
 
 /**
  * The task, then the current stage (only when the scenario has more than one): the junior's `systemContext`.
- * The in-session coach (Learn mode) sends the same text, so both build it here.
+ * The in-session coach (Learn and Practice) sends the same text, so both build it here.
  */
 export function buildTaskContext(taskText: string, stage: JuniorRequestInput['stage']): string {
   const stageBlocks =

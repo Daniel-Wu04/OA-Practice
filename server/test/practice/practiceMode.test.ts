@@ -22,6 +22,7 @@ import { ev } from '../judge/helpers';
 import { MANIFEST } from '../metrics/builders';
 import { assertToyInstalled, createSession, eventsOf, makeApp, REPLY, removeTmpDirs, toyFile, type TestApp } from './helpers';
 import {
+  addLearningToy,
   addPracticeToy,
   AUTHORED_IDS,
   GET_BY_ID,
@@ -418,6 +419,24 @@ describe('Practice mode (D41–D45, D53–D56)', () => {
     expect(typed(events, 'coach_question')).toEqual([]);
     expect(typed(events, 'hint_open')).toEqual([]);
     expect(coachCalls(test)).toHaveLength(1);
+  });
+
+  it("never sends a practice scenario's topics in the session view (D53)", async () => {
+    const test = await practiceApp();
+    await addLearningToy(test.dataDir);
+
+    for (const mode of ['practice', 'test']) {
+      const created = await createSession(test.app, { scenarioId: 'toy-practice', settings: { mode } });
+      expect(created.manifest.topics, `POST ${mode}`).toEqual([]);
+      const res = await request(test.app).get(`/api/sessions/${created.summary.sessionId}`);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(res.body.manifest.topics, `GET ${mode}`).toEqual([]);
+      const json = JSON.stringify(res.body);
+      for (const topic of LEARN_TOPICS) expect(json, `${mode} ${topic}`).not.toContain(topic);
+    }
+
+    const learn = await createSession(test.app, { scenarioId: 'toy-learn', settings: { mode: 'learn' } });
+    expect(learn.manifest.topics).toEqual(LEARN_TOPICS);
   });
 
   it('a coach_question never changes a computed metric or ticks a playbook step (D44)', () => {
