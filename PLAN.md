@@ -35,6 +35,10 @@ This section is the one home for rulings. Other docs point here.
 | D20 | The lead runs **all waves without a per-wave "go"** and dispatches reviews at its own judgement; it reports to Daniel when the system is complete or blocked. Still Daniel's: the junior model pick (M6) and every live API call (M8). | Daniel, 2026-10-10: "build everything, run review and checks as needed". |
 | D21 | Sonnet 5.5 / Opus 5.5 calls send the server-side refusal fallback (`fallbacks: 'default'`, beta). The log records which model actually answered. | Anthropic's API guidance for these models; a refusal then reroutes instead of failing. Daniel may drop it. |
 | D22 | Effort: junior `low`, grader `medium`. | Chat latency and cost for the junior; judgement depth for the grader. Confirmed or changed after the first live calls. |
+| D23 | **Junior default is Sonnet 5.5** (was Haiku). | Daniel, 2026-10-10: match the level candidates reported — a capable current model held back by guardrails. Three stand-in rounds on the real scenarios passed ([research/junior-standins.md](research/junior-standins.md)). |
+| D24 | After a session ends, the report **reveals every planted AI bug** (should-be vs AI-wrote line, plain-language explanation, outcome) and offers the scenario's **answer key** behind a spoiler toggle. | Daniel, 2026-10-10: "show the bug, and an explanation, but keep it easy to understand". Explanations are deterministic templates — no model call. |
+| D25 | A **coach chat** on the report page, available only after a session ends: sees the log, diffs, answer key and grader report; plain-language answers; Sonnet 5.5; 40 questions per session. | Daniel, 2026-10-10: "let me ask questions in a chat agent in the app". Session material goes in the system prompt so caching makes follow-ups cheap. |
+| D26 | All development and testing runs on the fake provider and stand-in subagents; **live API calls happen once, at the end**, each shown to Daniel first. | Daniel, 2026-10-10. Restates D8 for the remaining work. |
 
 ## Architecture
 
