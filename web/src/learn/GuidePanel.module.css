@@ -1,24 +1,25 @@
 .panel {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
   height: 100%;
   min-height: 0;
   overflow-y: auto;
 }
 
 .heading {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   color: var(--muted);
   font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.05em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .muted {
   margin: 0;
   color: var(--muted);
+  font-size: 13px;
 }
 
 .refreshError {
@@ -30,7 +31,7 @@
 /* Playbook */
 .steps {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -39,12 +40,12 @@
 .step {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 /* One line per step: the detail is the row's hover title. */
 .stepsCompact {
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .stepsCompact .step {
@@ -60,14 +61,15 @@
 .mark {
   flex: none;
   width: 1.2em;
+  color: var(--faint);
   text-align: center;
 }
 
 .stepBody {
   display: flex;
   flex-direction: column;
-  min-width: 0;
   gap: 2px;
+  min-width: 0;
 }
 
 .stepTitle {
@@ -94,7 +96,7 @@
 /* Bugs to find */
 .bugs {
   display: grid;
-  gap: 10px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -103,40 +105,24 @@
 .bug {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
+  gap: var(--space-2);
+  padding: 10px var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
 }
 
 .bugHead {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 4px 8px;
-}
-
-.chip {
-  padding: 1px 8px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.chip-fixed {
-  color: var(--success);
-}
-
-.chip-open {
-  color: var(--accent);
+  gap: var(--space-1) var(--space-2);
 }
 
 .hints {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -145,13 +131,16 @@
 .hint {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
+  padding-left: 10px;
+  border-left: 2px solid var(--border-strong);
 }
 
 .hintLevel {
   color: var(--muted);
   font-size: 11px;
-  letter-spacing: 0.05em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -162,29 +151,6 @@
 
 .hintButton {
   align-self: flex-start;
-  padding: 1px 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.hintButton:hover:not(:disabled) {
-  border-color: var(--accent);
-}
-
-.hintButton:focus-visible,
-.link:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.hintButton:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .hintError {
@@ -206,6 +172,9 @@
   background: none;
   color: var(--accent);
   font: inherit;
-  text-decoration: underline;
   cursor: pointer;
+}
+
+.link:hover {
+  text-decoration: underline;
 }

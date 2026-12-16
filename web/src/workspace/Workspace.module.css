@@ -6,17 +6,18 @@
   color: var(--text);
 }
 
+/* File tree: rows share the tabs' active look (text colour plus an accent edge). */
 .tree {
-  flex: 0 0 200px;
+  flex: 0 0 210px;
+  padding: var(--space-2) 0;
   overflow: auto;
   border-right: 1px solid var(--border);
-  padding: 4px 0;
 }
 
 .treeList {
-  list-style: none;
   margin: 0;
   padding: 0;
+  list-style: none;
 }
 
 .treeRow {
@@ -24,22 +25,35 @@
   align-items: center;
   gap: 6px;
   width: 100%;
-  padding: 3px 8px;
+  min-height: 28px;
+  padding: 3px var(--space-2);
   border: 0;
   background: none;
-  color: inherit;
+  color: var(--muted);
   font: inherit;
+  font-size: 13px;
   text-align: left;
   cursor: pointer;
 }
 
 .treeRow:hover {
-  background: var(--bg);
+  background: var(--raised);
+  color: var(--text);
 }
 
-.treeRowActive {
-  background: var(--bg);
-  color: var(--accent);
+.treeRow:focus-visible {
+  outline-offset: -2px;
+}
+
+.treeRow[aria-expanded] {
+  color: var(--text);
+}
+
+.treeRowActive,
+.treeRowActive:hover {
+  box-shadow: inset 2px 0 0 var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
 }
 
 .chevron {
@@ -54,9 +68,11 @@
 }
 
 .badge {
-  padding: 0 4px;
-  border: 1px solid var(--border);
-  border-radius: 3px;
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--raised);
   color: var(--muted);
   font-size: 10px;
   line-height: 14px;
@@ -76,9 +92,11 @@
   min-height: 0;
 }
 
+/* Open-file tabs: the same tab style as the bottom and side tabs. */
 .tabBar {
   display: flex;
   align-items: stretch;
+  min-height: 36px;
   border-bottom: 1px solid var(--border);
   background: var(--panel);
 }
@@ -95,17 +113,21 @@
   flex: none;
   align-items: center;
   border-right: 1px solid var(--border);
-  border-bottom: 2px solid transparent;
+  color: var(--muted);
+}
+
+.tab:hover {
+  color: var(--text);
 }
 
 .tabActive {
-  background: var(--bg);
-  border-bottom-color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  background: var(--editor-bg);
+  color: var(--text);
 }
 
 .tabLabel,
-.tabClose,
-.revert {
+.tabClose {
   border: 0;
   background: none;
   color: inherit;
@@ -114,39 +136,46 @@
 }
 
 .tabLabel {
-  padding: 6px 4px 6px 12px;
+  align-self: stretch;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .tabClose {
-  padding: 2px 8px 2px 4px;
+  margin-right: var(--space-1);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
+  line-height: 1;
 }
 
 .tabClose:hover {
+  background: var(--raised);
   color: var(--text);
+}
+
+.tabLabel:focus-visible,
+.tabClose:focus-visible {
+  outline-offset: -2px;
 }
 
 .revert {
   flex: none;
-  padding: 0 12px;
-  color: var(--accent);
-}
-
-.revert:disabled {
-  color: var(--muted);
-  cursor: default;
+  align-self: center;
+  margin: 0 var(--space-2);
 }
 
 .banner {
-  padding: 2px 12px;
-  background: var(--bg);
+  padding: 3px var(--space-3);
   border-bottom: 1px solid var(--border);
+  background: var(--bg);
   color: var(--muted);
   font-size: 12px;
 }
 
 .notice {
-  padding: 4px 12px;
+  padding: var(--space-1) var(--space-3);
   color: var(--danger);
   font-size: 12px;
 }
@@ -154,10 +183,36 @@
 .editorArea {
   flex: 1 1 0;
   min-height: 0;
-  background: var(--bg);
+  background: var(--editor-bg);
 }
 
 .message {
-  padding: 16px;
+  padding: var(--space-4);
   color: var(--muted);
+}
+
+/* No file open yet: a centred hint where the editor will be. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 100%;
+  padding: var(--space-5);
+  text-align: center;
+}
+
+.emptyTitle {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.emptyHint {
+  max-width: 64ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
 }

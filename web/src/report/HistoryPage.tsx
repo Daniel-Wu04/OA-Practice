@@ -31,6 +31,13 @@ function averageScore(session: SessionSummary): number | null {
   return dimensions.reduce((sum, d) => sum + d.score, 0) / dimensions.length;
 }
 
+const EMPTY = '—';
+
+/** A table cell's text, with the "nothing yet" dash drawn faint. */
+function cell(text: string) {
+  return text === EMPTY ? <span className={styles.none}>{EMPTY}</span> : text;
+}
+
 function SparklineCard({ series }: { series: Series }) {
   const latest = series.values[series.values.length - 1];
   const latestText = latest === undefined ? null : series.format(latest);
@@ -131,11 +138,11 @@ export function HistoryPage({ sessions, onOpenSession }: HistoryPageProps) {
                     </button>
                   </td>
                   <td>{session.scenarioTitle}</td>
-                  <td>{formatOutcome(session.outcome)}</td>
-                  <td>{formatMetric('orientationS', session.metrics?.orientationS)}</td>
-                  <td>{formatMetric('testAfterApplyRate', session.metrics?.testAfterApplyRate)}</td>
-                  <td>{formatMetric('maxNoteGapS', session.metrics?.maxNoteGapS)}</td>
-                  <td>{avg === null ? '—' : `${avg.toFixed(1)} / 4`}</td>
+                  <td>{cell(formatOutcome(session.outcome))}</td>
+                  <td>{cell(formatMetric('orientationS', session.metrics?.orientationS))}</td>
+                  <td>{cell(formatMetric('testAfterApplyRate', session.metrics?.testAfterApplyRate))}</td>
+                  <td>{cell(formatMetric('maxNoteGapS', session.metrics?.maxNoteGapS))}</td>
+                  <td>{cell(avg === null ? EMPTY : `${avg.toFixed(1)} / 4`)}</td>
                 </tr>
               );
             })}

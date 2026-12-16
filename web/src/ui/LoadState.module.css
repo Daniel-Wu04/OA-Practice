@@ -1,9 +1,11 @@
 .box {
-  margin: 0;
-  padding: 24px;
+  max-width: calc(1040px + 2 * var(--space-6));
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-6);
+  color: var(--muted);
 }
 
 .message {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   color: var(--danger);
 }

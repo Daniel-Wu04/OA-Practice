@@ -1,12 +1,45 @@
 :root {
-  --bg: #1e1e1e;
-  --panel: #252526;
-  --border: #3c3c3c;
-  --text: #d4d4d4;
-  --muted: #8b8b8b;
-  --accent: #3794ff;
-  --danger: #f14c4c;
-  --success: #4ec9b0;
+  /* Surfaces */
+  --bg: #16181d;
+  --panel: #1c1f26;
+  --raised: #242833;
+  --border: #2e3340;
+  --border-strong: #3d4454;
+  --border-hover: #4b5367;
+
+  /* Text */
+  --text: #e4e7ec;
+  --muted: #9aa3b2;
+  --faint: #6b7385;
+
+  /* One accent, used for primary actions, the active tab, links and focus rings */
+  --accent: #5b9dff;
+  --accent-hover: #78afff;
+  --accent-active: #4a8cf0;
+  --accent-ink: #0b1220;
+  --accent-soft: rgba(91, 157, 255, 0.14);
+
+  /* Colour by meaning (always alongside words) */
+  --success: #3fb98a;
+  --danger: #f0616d;
+  --warning: #e0a84a;
+
+  /* Monaco's vs-dark background, so the editor area matches the editor that loads into it. */
+  --editor-bg: #1e1e1e;
+
+  --radius: 8px;
+  --radius-sm: 5px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
   color-scheme: dark;
 }
 
@@ -24,12 +57,247 @@ body,
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
   font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------------------------------------------------------------- Type */
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--text);
+  line-height: 1.3;
+}
+
+/* Page titles */
+h1 {
+  margin: 0 0 var(--space-1);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Section headings */
+h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+h3,
+h4 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--font-mono);
 }
 
 a {
   color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+/* One focus ring for every interactive element; Monaco keeps its own. */
+:where(a, button, input, textarea, select, summary, [tabindex]):where(:not(.monaco-editor *)):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- Buttons */
+
+/*
+ * Three kinds, one look each: secondary (the default), primary, quiet.
+ * A button with no class at all gets the secondary look too.
+ */
+.btn,
+button:not([class]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: 5px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    color 0.12s;
+}
+
+.btn:hover:not(:disabled),
+button:not([class]):hover:not(:disabled) {
+  border-color: var(--border-hover);
+  background: var(--raised);
+}
+
+.btn:active:not(:disabled),
+button:not([class]):active:not(:disabled) {
+  background: var(--border);
+}
+
+.btn:disabled,
+button:not([class]):disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.btn-primary:hover:not(:disabled) {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+.btn-primary:active:not(:disabled) {
+  border-color: var(--accent-active);
+  background: var(--accent-active);
+}
+
+.btn-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.btn-quiet:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--raised);
+  color: var(--text);
+}
+
+.btn-quiet:active:not(:disabled) {
+  background: var(--border);
+}
+
+/* Dense bars (code cards, hint ladders, tab toolbars) */
+.btn-sm {
+  min-height: 28px;
+  padding: 3px 10px;
+  font-size: 13px;
+}
+
+/* ---------------------------------------------------------------- Inputs */
+
+.field {
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.45;
+  transition: border-color 0.12s;
+}
+
+.field::placeholder {
+  color: var(--faint);
+}
+
+.field:hover:not(:disabled):not(:focus) {
+  border-color: var(--border-hover);
+}
+
+.field:focus {
+  border-color: var(--accent);
+}
+
+/* The ring sits on the border, so a focused field reads as a 2px accent edge. */
+.field:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.field:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* A native <select> drawn like the other fields; the chevron is two gradients, no image. */
+select.field {
+  width: auto;
+  max-width: 100%;
+  padding-right: 28px;
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 15px) 50%,
+    calc(100% - 11px) 50%;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------- Chips */
+
+/* One chip style; colour by meaning, and the words are always there. */
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.chip-accent {
+  border-color: rgba(91, 157, 255, 0.35);
+  background: rgba(91, 157, 255, 0.1);
+  color: var(--accent);
+}
+
+.chip-success {
+  border-color: rgba(63, 185, 138, 0.35);
+  background: rgba(63, 185, 138, 0.1);
+  color: var(--success);
+}
+
+.chip-danger {
+  border-color: rgba(240, 97, 109, 0.4);
+  background: rgba(240, 97, 109, 0.1);
+  color: var(--danger);
+}
+
+.chip-warning {
+  border-color: rgba(224, 168, 74, 0.35);
+  background: rgba(224, 168, 74, 0.1);
+  color: var(--warning);
 }
 
 /* ---------------------------------------------------------------- App shell */
@@ -43,17 +311,21 @@ a {
 .app-bar {
   display: flex;
   flex: none;
-  align-items: center;
-  gap: 24px;
-  height: 40px;
-  padding: 0 16px;
+  align-items: stretch;
+  gap: var(--space-5);
+  height: 44px;
+  padding: 0 var(--space-4);
   border-bottom: 1px solid var(--border);
   background: var(--panel);
 }
 
 .app-title {
+  display: flex;
+  align-items: center;
   margin: 0;
   font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .app-title a {
@@ -61,9 +333,39 @@ a {
   text-decoration: none;
 }
 
-.app-bar a:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.app-nav {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+/* A nav item, not a default link; the current page gets the active-tab underline. */
+.app-nav-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  color: var(--muted);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.app-nav-link:hover {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.app-nav-link[aria-current='page'] {
+  box-shadow: inset 0 -2px 0 var(--accent);
+  color: var(--text);
+}
+
+.app-nav-link:focus-visible {
+  outline-offset: -2px;
+}
+
+.app-title a:focus-visible {
+  border-radius: 2px;
+  outline-offset: 4px;
 }
 
 /* Home, history and report scroll here; the session page fits exactly and never scrolls. */
@@ -74,11 +376,12 @@ a {
 }
 
 .route-error {
-  max-width: 960px;
-  margin: 16px auto 0;
-  padding: 8px 12px;
-  border: 1px solid var(--danger);
-  border-radius: 4px;
+  max-width: 1040px;
+  margin: var(--space-4) auto 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid rgba(240, 97, 109, 0.4);
+  border-radius: var(--radius-sm);
+  background: rgba(240, 97, 109, 0.08);
   color: var(--danger);
 }
 
@@ -91,7 +394,7 @@ a {
 .report-coach {
   max-width: 960px;
   margin: 0 auto;
-  padding: 32px 24px 24px;
+  padding: var(--space-4) var(--space-5) var(--space-5);
 }
 
 aside.report-coach [role='log'] {
@@ -117,7 +420,7 @@ aside.report-coach [role='log'] {
     min-height: 0;
     max-width: none;
     margin: 0;
-    padding: 8px 12px;
+    padding: var(--space-4);
     overflow: hidden;
     border-left: 1px solid var(--border);
     background: var(--panel);
@@ -135,11 +438,12 @@ aside.report-coach [role='log'] {
 
 /* ---------------------------------------------------------------- Session page */
 
+/* The bottom panel (Task / Tests / Notes) gets 40% of the column, the editor 60%. */
 .session {
   display: grid;
   height: 100%;
   grid-template-columns: minmax(0, 1fr) 380px;
-  grid-template-rows: auto minmax(0, 1fr) 260px;
+  grid-template-rows: auto minmax(0, 3fr) minmax(0, 2fr);
   grid-template-areas:
     'bar       bar'
     'workspace junior'
@@ -153,9 +457,10 @@ aside.report-coach [role='log'] {
   grid-area: bar;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--space-3);
   min-width: 0;
-  padding: 6px 12px;
+  min-height: 52px;
+  padding: var(--space-2) var(--space-4);
   background: var(--panel);
 }
 
@@ -163,6 +468,7 @@ aside.report-coach [role='log'] {
   margin: 0;
   overflow: hidden;
   font-size: 15px;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -170,21 +476,33 @@ aside.report-coach [role='log'] {
 .session-stage {
   overflow: hidden;
   color: var(--muted);
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.session-pill {
-  flex: none;
-  padding: 1px 8px;
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  color: var(--accent);
-  font-size: 11px;
-}
-
 .session-bar-spacer {
   flex: 1;
+}
+
+/* Leave sits apart from Submit, on the far side of the timer, behind this divider. */
+.session-bar-divider {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 20px;
+  background: var(--border-strong);
+}
+
+.session-leave,
+.session-note,
+.session-run,
+.session-submit {
+  flex: none;
+}
+
+.session-leave:hover:not(:disabled) {
+  color: var(--danger);
 }
 
 /* Practice mode: shown once the deadline has passed; it never ends the session. */
@@ -192,67 +510,8 @@ aside.report-coach [role='log'] {
   flex: none;
   margin: 0;
   color: var(--danger);
-}
-
-.session-submit {
-  flex: none;
-  padding: 4px 16px;
-  border: 1px solid var(--accent);
-  border-radius: 4px;
-  background: var(--accent);
-  color: #fff;
-  font: inherit;
-  cursor: pointer;
-}
-
-.session-leave,
-.session-note {
-  flex: none;
-  padding: 4px 16px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.session-leave:hover:not(:disabled) {
-  border-color: var(--danger);
-  color: var(--danger);
-}
-
-.session-note:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.session-run {
-  flex: none;
-  padding: 4px 16px;
-  border: 1px solid var(--accent);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--accent);
-  font: inherit;
-  cursor: pointer;
-}
-
-.session-submit:disabled,
-.session-leave:disabled,
-.session-note:disabled,
-.session-run:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.session-submit:focus-visible,
-.session-leave:focus-visible,
-.session-note:focus-visible,
-.session-run:focus-visible,
-.session-tab:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .session-panel {
@@ -268,7 +527,11 @@ aside.report-coach [role='log'] {
 
 .session-junior {
   grid-area: junior;
-  padding: 8px 12px;
+}
+
+/* Test mode: the Junior AI panel sits straight in the column. */
+.session-junior > :not(.session-side) {
+  padding: var(--space-3) var(--space-4);
 }
 
 .session-bottom {
@@ -277,31 +540,44 @@ aside.report-coach [role='log'] {
   flex-direction: column;
 }
 
+/* One tab style for the bottom tabs, the side tabs and the editor's file tabs. */
 .session-tabs {
   display: flex;
   flex: none;
+  min-height: 36px;
+  padding: 0 var(--space-2);
   border-bottom: 1px solid var(--border);
+  background: var(--panel);
 }
 
 .session-tab {
-  padding: 6px 16px;
+  padding: 0 var(--space-3);
   border: 0;
-  border-bottom: 2px solid transparent;
   background: none;
   color: var(--muted);
   font: inherit;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
 }
 
-.session-tab[aria-selected='true'] {
-  border-bottom-color: var(--accent);
+.session-tab:hover {
   color: var(--text);
+}
+
+.session-tab[aria-selected='true'] {
+  box-shadow: inset 0 -2px 0 var(--accent);
+  color: var(--text);
+}
+
+.session-tab:focus-visible {
+  outline-offset: -2px;
 }
 
 .session-tabpanel {
   flex: 1;
   min-height: 0;
-  padding: 8px 12px;
+  padding: var(--space-3) var(--space-4);
   overflow: auto;
 }
 
@@ -309,11 +585,10 @@ aside.report-coach [role='log'] {
   display: none;
 }
 
-/* Learn mode: the right column holds the Guide | Junior | Coach tabs. */
+/* Learn and Practice: the right column holds the side tabs, full height. */
 .session-side {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   height: 100%;
   min-height: 0;
 }
@@ -323,6 +598,7 @@ aside.report-coach [role='log'] {
   flex-direction: column;
   flex: 1;
   min-height: 0;
+  padding: var(--space-3) var(--space-4);
 }
 
 .session-sidepanel[hidden] {
@@ -346,14 +622,15 @@ aside.report-coach [role='log'] {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(8, 10, 14, 0.66);
 }
 
 .session-overlay-text {
   margin: 0;
-  padding: 16px 24px;
+  padding: var(--space-4) var(--space-5);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--panel);
-  font-size: 16px;
+  font-size: 15px;
+  font-weight: 500;
 }

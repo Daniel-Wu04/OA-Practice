@@ -360,7 +360,7 @@ function SessionScreen({
   ) : coach.loadError !== null ? (
     <p role="status" className="session-side-note">
       Couldn&apos;t load the coach chat: {coach.loadError}{' '}
-      <button type="button" onClick={coach.reload}>
+      <button type="button" className="btn btn-sm" onClick={coach.reload}>
         Retry
       </button>
     </p>
@@ -402,12 +402,17 @@ function SessionScreen({
       <div className="session" inert={ending}>
         <div className="session-bar">
           <h2 className="session-title">{summary.scenarioTitle}</h2>
-          {isLearn && <span className="session-pill">Learn mode</span>}
-          {isPractice && <span className="session-pill">Practice mode</span>}
+          {isLearn && <span className="session-pill chip chip-accent">Learn mode</span>}
+          {isPractice && <span className="session-pill chip chip-accent">Practice mode</span>}
           {stage && (
             <span className="session-stage">{`Stage ${stage.index + 1} of ${stage.total} · ${stage.title}`}</span>
           )}
           <span className="session-bar-spacer" />
+          {/* Leave is kept away from Submit, before the timer, so it is not hit by mistake. */}
+          <button type="button" className="session-leave btn btn-quiet" disabled={ending} onClick={leave}>
+            Leave
+          </button>
+          <span className="session-bar-divider" aria-hidden="true" />
           {summary.deadlineAt !== undefined && (
             <Timer
               deadlineAt={summary.deadlineAt}
@@ -419,16 +424,19 @@ function SessionScreen({
               {TIME_UP_MESSAGE}
             </p>
           )}
-          <button type="button" className="session-note" aria-label="Add a note" disabled={ending} onClick={openNotes}>
+          <button
+            type="button"
+            className="session-note btn"
+            aria-label="Add a note"
+            disabled={ending}
+            onClick={openNotes}
+          >
             + Note
           </button>
-          <button type="button" className="session-run" disabled={ending || runningTests} onClick={runFromTopBar}>
+          <button type="button" className="session-run btn" disabled={ending || runningTests} onClick={runFromTopBar}>
             {runningTests ? 'Running…' : 'Run tests'}
           </button>
-          <button type="button" className="session-leave" disabled={ending} onClick={leave}>
-            Leave
-          </button>
-          <button type="button" className="session-submit" disabled={ending} onClick={submit}>
+          <button type="button" className="session-submit btn btn-primary" disabled={ending} onClick={submit}>
             Submit
           </button>
         </div>

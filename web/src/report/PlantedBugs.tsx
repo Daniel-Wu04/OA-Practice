@@ -8,13 +8,20 @@ const FLAW_CLASS: Record<FlawOutcome, string | undefined> = {
   shipped: styles.flawShipped,
 };
 
+/** The outcome chip's colour; the outcome word is always in the chip. */
+const FLAW_CHIP: Record<FlawOutcome, string> = {
+  caught: 'chip-success',
+  avoided: 'chip-accent',
+  shipped: 'chip-danger',
+};
+
 /** One card per planted bug, with the line as it should be, the line the AI wrote, and why it matters. */
 function FlawCard({ flaw, number }: { flaw: RevealedFlaw; number: number }) {
   return (
     <li className={cx(styles.flawCard, FLAW_CLASS[flaw.outcome])} data-outcome={flaw.outcome}>
       <div className={styles.flawCardHead}>
         <h3 className={styles.flawCardTitle}>Planted bug {number}</h3>
-        <span className={styles.flawBadge}>{flaw.outcome}</span>
+        <span className={cx('chip', FLAW_CHIP[flaw.outcome], styles.flawBadge)}>{flaw.outcome}</span>
         {flaw.appliedAtSeq !== undefined && (
           <span className={styles.muted}>applied at event #{flaw.appliedAtSeq}</span>
         )}

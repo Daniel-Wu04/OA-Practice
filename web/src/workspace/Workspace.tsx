@@ -270,7 +270,7 @@ export function Workspace(props: WorkspaceProps) {
           {activePath && activeEntry && !activeReadOnly && (
             <button
               type="button"
-              className={styles.revert}
+              className={`btn btn-quiet btn-sm ${styles.revert}`}
               disabled={reverting || status !== 'ready'}
               onClick={revertFile}
             >
@@ -286,7 +286,12 @@ export function Workspace(props: WorkspaceProps) {
         )}
         <div className={styles.editorArea}>
           {activePath === null ? (
-            <div className={styles.message}>Open a file from the tree.</div>
+            <div className={styles.empty}>
+              <p className={styles.emptyTitle}>Open a file from the tree.</p>
+              <p className={styles.emptyHint}>
+                The task is in the Task tab below. Run the tests before you change anything.
+              </p>
+            </div>
           ) : status === 'ready' ? (
             <MonacoEditor path={activePath} initialValue={tracker.content(activePath) ?? ''} onReady={onReady} />
           ) : status === 'error' ? (

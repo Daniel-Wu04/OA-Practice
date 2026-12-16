@@ -149,7 +149,7 @@ export function JuniorPanel({
               </button>
             )}
             <select
-              className={styles.select}
+              className={`field ${styles.select}`}
               aria-label="Add file"
               value=""
               disabled={locked}
@@ -168,7 +168,7 @@ export function JuniorPanel({
         </div>
         <textarea
           ref={inputRef}
-          className={styles.input}
+          className={`field ${styles.input}`}
           aria-label="Message the junior AI"
           rows={3}
           value={text}
@@ -176,7 +176,7 @@ export function JuniorPanel({
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
         />
-        <button type="button" className={styles.send} disabled={busy} onClick={send}>
+        <button type="button" className={`btn btn-primary ${styles.send}`} disabled={busy} onClick={send}>
           Send
         </button>
       </div>

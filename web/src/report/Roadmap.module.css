@@ -1,82 +1,110 @@
 .note {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   color: var(--muted);
+  font-size: 13px;
 }
 
+/* Compact topic cards, so the practice cards still show at 1440×900. */
 .topics {
-  list-style: none;
-  margin: 0 0 32px;
-  padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 16px;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .topic {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 16px;
-  background: var(--panel);
+  gap: 5px;
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
+  background: var(--panel);
 }
 
 .head {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 .step {
   flex: none;
   color: var(--muted);
   font-size: 11px;
-  letter-spacing: 0.05em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .title {
   margin: 0;
-  font-size: 16px;
+  font-size: 14px;
 }
 
 .blurb {
-  margin: 0;
   flex: 1;
+  margin: 0;
   color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* The three marks, then the Learn buttons (or the "none yet" line), on one row where they fit. */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-top: 2px;
 }
 
 .marks {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-1) var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* A mark is a small dot plus its word: hollow when not yet, filled when done. */
 .mark {
-  padding: 1px 8px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--muted);
   font-size: 12px;
 }
 
-/* A lit mark: solid and coloured, so it still reads without the colour. */
+.mark::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--faint);
+  border-radius: 50%;
+}
+
 .lit {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.lit::before {
   border-color: var(--success);
   background: var(--success);
-  color: var(--bg);
-  font-weight: 600;
 }
 
 .learn {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -86,4 +114,5 @@
   margin: 0;
   color: var(--muted);
   font-size: 12px;
+  font-style: italic;
 }

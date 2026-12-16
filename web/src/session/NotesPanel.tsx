@@ -68,13 +68,13 @@ export function NotesPanel({ notes, startedAt, onAddNote, inputRef }: NotesPanel
         <textarea
           ref={inputRef}
           id={textareaId}
-          className={styles.textarea}
+          className={`field ${styles.textarea}`}
           rows={2}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={handleKeyDown}
         />
-        <button type="submit" className={styles.addButton} title="Add note (Ctrl+Enter or Cmd+Enter)">
+        <button type="submit" className={`btn ${styles.addButton}`} title="Add note (Ctrl+Enter or Cmd+Enter)">
           Add note
         </button>
       </form>

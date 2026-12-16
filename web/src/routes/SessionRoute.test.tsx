@@ -757,7 +757,8 @@ describe('SessionRoute Leave', () => {
     const labels = within(document.querySelector<HTMLElement>('.session-bar')!)
       .getAllByRole('button')
       .map((button) => button.textContent);
-    expect(labels).toEqual(['+ Note', 'Run tests', 'Leave', 'Submit']);
+    // Leave leads the group, away from Submit (and before the timer), so it is not hit by mistake.
+    expect(labels).toEqual(['Leave', '+ Note', 'Run tests', 'Submit']);
   });
 });
 

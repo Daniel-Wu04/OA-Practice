@@ -7,7 +7,7 @@ import { GraderSection } from './GraderSection';
 import { HelpUsed } from './HelpUsed';
 import { MetricsTable } from './MetricsTable';
 import { PlantedBugs } from './PlantedBugs';
-import { formatDateTime, formatOutcome } from './format';
+import { formatDateTime, formatOutcome, outcomeRatio } from './format';
 import { END_REASON_LABELS } from './labels';
 import styles from './ReportPage.module.css';
 
@@ -47,15 +47,27 @@ export function ReportPage({
   const showFlaws = (revealedFlaws ?? flawOutcomes).length > 0;
   // Learn sessions are never graded; a session left early has nothing to grade either.
   const notGradedReason = learn ? LEARN_NOT_GRADED : summary.endReason === 'abandoned' ? ABANDONED_NOT_GRADED : undefined;
+  // The score block's bar: the outcome as a share, drawn only when there is one (never for Learn).
+  const ratio = learn ? null : outcomeRatio(summary.outcome);
+  const scoreLevel = ratio === null ? 'none' : ratio === 1 ? 'full' : ratio > 0 ? 'partial' : 'zero';
 
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <h1>{summary.scenarioTitle}</h1>
-        <p className={styles.muted}>
-          {formatDateTime(summary.startedAt)} · {summary.endReason ? END_REASON_LABELS[summary.endReason] : 'In progress'}
-        </p>
-        <p className={styles.headline}>{headlineFor(summary, learn !== undefined)}</p>
+        <div className={styles.headerText}>
+          <h1>{summary.scenarioTitle}</h1>
+          <p className={styles.dateLine}>
+            {formatDateTime(summary.startedAt)} · {summary.endReason ? END_REASON_LABELS[summary.endReason] : 'In progress'}
+          </p>
+        </div>
+        <div className={styles.scoreBlock} data-level={scoreLevel}>
+          <p className={styles.headline}>{headlineFor(summary, learn !== undefined)}</p>
+          {ratio !== null && (
+            <div className={styles.meter} aria-hidden="true">
+              <span className={styles.meterFill} style={{ width: `${Math.round(ratio * 100)}%` }} />
+            </div>
+          )}
+        </div>
       </header>
 
       {learn && (

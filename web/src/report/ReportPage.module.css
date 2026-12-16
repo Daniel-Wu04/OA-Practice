@@ -1,38 +1,127 @@
 .page {
-  padding: 24px;
   max-width: 960px;
   margin: 0 auto;
+  padding: var(--space-6) var(--space-5) var(--space-6);
 }
 
-.page h2 {
-  margin: 32px 0 12px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border);
+/* Each section is a card with the same heading. */
+.page > section {
+  margin-top: var(--space-4);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
 }
 
-.header h1 {
-  margin: 0 0 4px;
-}
-
-.headline {
-  margin: 8px 0 0;
-  font-size: 28px;
-  font-weight: 700;
+.page > section > h2 {
+  margin: 0 0 var(--space-3);
 }
 
 .muted {
   color: var(--muted);
 }
 
-/* Learn debrief */
+/* Header: title and date on the left, the headline result as a score block on the right */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.headerText {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.headerText h1 {
+  overflow-wrap: anywhere;
+}
+
+.dateLine {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.scoreBlock {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 200px;
+  max-width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.scoreBlock[data-level='full'] {
+  border-left-color: var(--success);
+}
+
+.scoreBlock[data-level='partial'] {
+  border-left-color: var(--warning);
+}
+
+.scoreBlock[data-level='zero'] {
+  border-left-color: var(--danger);
+}
+
+.headline {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+/* Non-number headlines ("Learn session", "Left early — no final run") read as a label, not a score. */
+.scoreBlock[data-level='none'] .headline {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.meter {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--raised);
+}
+
+.meterFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--muted);
+}
+
+.scoreBlock[data-level='full'] .meterFill {
+  background: var(--success);
+}
+
+.scoreBlock[data-level='partial'] .meterFill {
+  background: var(--warning);
+}
+
+/* Learn debrief and Help used */
 .debriefHeading {
-  margin: 16px 0 8px;
-  font-size: 14px;
+  margin: var(--space-4) 0 var(--space-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .debriefBugs {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -43,33 +132,33 @@
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 4px 12px;
-  padding: 10px 12px;
-  background: var(--panel);
+  gap: var(--space-1) var(--space-3);
+  padding: 10px var(--space-3);
   border: 1px solid var(--border);
-  border-left-width: 4px;
-  border-radius: 4px;
+  border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
 }
 
 .debriefBug[data-status='fixed'] {
   border-left-color: var(--success);
 }
 
-/* Planted bugs */
+/* Planted bugs (plain outcome list) */
 .flawList {
-  list-style: none;
+  display: grid;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: 8px;
+  list-style: none;
 }
 
 .flaw {
-  padding: 10px 12px;
-  background: var(--panel);
+  padding: 10px var(--space-3);
   border: 1px solid var(--border);
-  border-left-width: 4px;
-  border-radius: 4px;
+  border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
 }
 
 .flawCaught {
@@ -81,40 +170,44 @@
 }
 
 .flawShipped {
-  border-color: var(--danger);
+  border-color: rgba(240, 97, 109, 0.4);
   border-left-color: var(--danger);
   color: var(--danger);
 }
 
 /* Planted bug cards (after the session) */
 .flawCards {
-  list-style: none;
+  display: grid;
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: 12px;
+  list-style: none;
 }
 
 .flawCard {
   display: grid;
   gap: 10px;
-  padding: 12px;
-  background: var(--panel);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
-  border-left-width: 4px;
-  border-radius: 4px;
+  border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
 }
 
 .flawCardHead {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.flawCardHead .muted {
+  font-size: 13px;
 }
 
 .flawCardTitle {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
 }
 
 .flawCard.flawCaught {
@@ -125,66 +218,52 @@
   border-left-color: var(--accent);
 }
 
-/* The list style above also turns the text red; on a card only the border and badge do. */
+/* The list style above also turns the text red; on a card only the border and chip do. */
 .flawCard.flawShipped {
-  border-color: var(--danger);
+  border-color: rgba(240, 97, 109, 0.4);
+  border-left-color: var(--danger);
   color: var(--text);
 }
 
-/* The outcome is spelled out in the badge text, so colour only reinforces it. */
+/* The outcome is spelled out in the chip text, so colour only reinforces it. */
 .flawBadge {
-  padding: 1px 8px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  font-size: 12px;
   text-transform: capitalize;
-}
-
-.flawCard.flawShipped .flawBadge {
-  color: var(--danger);
-}
-
-.flawCard.flawCaught .flawBadge {
-  color: var(--success);
-}
-
-.flawCard.flawAvoided .flawBadge {
-  color: var(--accent);
 }
 
 .diffView {
   display: grid;
-  gap: 2px;
+  gap: 1px;
   overflow-x: auto;
   border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 
 .diffLine {
   display: flex;
   align-items: baseline;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: max-content;
-  padding: 4px 10px;
+  padding: 5px 10px;
 }
 
 .diffRemoved {
-  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
 }
 
 .diffAdded {
-  background: color-mix(in srgb, var(--success) 16%, transparent);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
 }
 
 .diffLabel {
   flex: none;
   width: 72px;
   color: var(--muted);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
   font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
@@ -202,23 +281,27 @@
 /* Answer key */
 .answerKey {
   border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--panel);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
 }
 
 .answerKey > summary {
-  padding: 10px 12px;
+  padding: 10px var(--space-3);
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 500;
+}
+
+.answerKey > summary:hover {
+  background: var(--raised);
 }
 
 .answerKey > summary:focus-visible {
-  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
 .answerKeyBody {
-  padding: 0 12px 12px;
+  padding: 0 var(--space-3) var(--space-3);
 }
 
 .answerNotes {
@@ -231,46 +314,46 @@
 
 .answerNotes pre,
 .answerNotes code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 
 .answerNotes pre {
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   overflow: auto;
-  background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--panel);
 }
 
 .refDiff {
   margin: 0;
   max-height: 480px;
   overflow: auto;
-  background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 4px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 
 .refDiff:focus-visible {
-  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .refLine {
   display: block;
   min-width: max-content;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   white-space: pre;
 }
 
 .refAdded {
-  background: color-mix(in srgb, var(--success) 16%, transparent);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
 }
 
 .refRemoved {
-  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
 }
 
 .refHunk {
@@ -284,21 +367,34 @@
 /* Explain check */
 .explainForm {
   display: grid;
-  gap: 16px;
+  gap: var(--space-3);
+}
+
+.explainForm > .muted {
+  margin: 0;
 }
 
 .explainBlock {
   display: grid;
-  gap: 6px;
-  padding: 12px;
-  background: var(--panel);
+  gap: var(--space-2);
+  padding: var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.explainBlock label {
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .blockHeading {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
+}
+
+.blockHeading code {
+  font-size: 13px;
 }
 
 .question {
@@ -308,24 +404,22 @@
 
 .code {
   margin: 0;
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   overflow: auto;
-  background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 4px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  font-family: var(--font-mono);
   font-size: 12px;
+  line-height: 1.5;
 }
 
 .explainBlock textarea {
-  width: 100%;
   resize: vertical;
-  padding: 8px;
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  font: inherit;
+}
+
+.submitExplain {
+  justify-self: start;
 }
 
 .answer {
@@ -337,21 +431,50 @@
 .table {
   width: 100%;
   border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
 }
 
 .table th,
 .table td {
-  padding: 6px 10px;
+  padding: 7px 10px;
   border-bottom: 1px solid var(--border);
   text-align: left;
 }
 
-.groupHeading {
-  padding-top: 14px;
-  color: var(--accent);
+.table thead th {
+  color: var(--muted);
   font-size: 12px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-weight: 500;
+}
+
+/* The Value column */
+.table th:nth-child(2),
+.table td:nth-child(2) {
+  width: 120px;
+  text-align: right;
+}
+
+.table th:nth-child(3),
+.table td:nth-child(3) {
+  width: 96px;
+  padding-left: var(--space-5);
+}
+
+.table tbody tr:hover > * {
+  background: var(--raised);
+}
+
+.table tbody tr:has(.groupHeading):hover > * {
+  background: none;
+}
+
+.groupHeading {
+  padding-top: var(--space-4);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.06em;
 }
 
 .rowLabel {
@@ -360,42 +483,35 @@
 
 .statusOk,
 .statusFlag {
-  display: inline-block;
-  padding: 1px 8px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  font-size: 11px;
   cursor: help;
-}
-
-.statusOk {
-  color: var(--success);
-}
-
-.statusFlag {
-  color: var(--danger);
 }
 
 /* Grader report */
 .dimensionGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
 }
 
 .dimensionCard {
-  padding: 12px;
-  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.dimensionCard > p {
+  margin: var(--space-2) 0;
 }
 
 .dimensionHead {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .dimensionHead h4 {
@@ -415,20 +531,22 @@
 }
 
 .evidence {
-  margin: 4px 0;
+  margin: var(--space-1) 0;
 }
 
 .hardFlags {
-  list-style: none;
-  margin: 0 0 16px;
-  padding: 0;
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
 }
 
 .hardFlag {
-  padding: 10px 12px;
-  border: 2px solid var(--danger);
-  border-radius: 4px;
+  padding: 10px var(--space-3);
+  border: 1px solid rgba(240, 97, 109, 0.4);
+  border-left: 3px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: rgba(240, 97, 109, 0.06);
   color: var(--danger);
 }

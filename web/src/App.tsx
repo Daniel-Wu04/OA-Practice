@@ -55,8 +55,10 @@ export default function App() {
         <h1 className="app-title">
           <a href={homeHash}>Local Practice</a>
         </h1>
-        <nav aria-label="Main">
-          <a href={historyHash}>History</a>
+        <nav aria-label="Main" className="app-nav">
+          <a href={historyHash} className="app-nav-link" aria-current={path === '/history' ? 'page' : undefined}>
+            History
+          </a>
         </nav>
       </header>
       <main className="app-main">

@@ -67,7 +67,7 @@ function PlantedStrip({
           <button
             key={level}
             type="button"
-            className={styles.smallButton}
+            className="btn btn-sm"
             disabled={caught || pending || !onOpenHint || level !== next}
             onClick={() => void open()}
           >
@@ -124,7 +124,7 @@ export function CodeCard({ messageId, block, showApply, onApply, onCopy, planted
           {showApply && (
             <button
               type="button"
-              className={styles.smallButton}
+              className="btn btn-sm"
               aria-label={`Apply code block ${number}`}
               onClick={() => onApply(ref)}
             >
@@ -133,7 +133,7 @@ export function CodeCard({ messageId, block, showApply, onApply, onCopy, planted
           )}
           <button
             type="button"
-            className={styles.smallButton}
+            className="btn btn-sm"
             aria-label={`Copy code block ${number}`}
             onClick={copy}
           >

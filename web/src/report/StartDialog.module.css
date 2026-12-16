@@ -5,76 +5,126 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
-  background: rgb(0 0 0 / 60%);
+  padding: var(--space-5);
+  background: rgba(8, 10, 14, 0.66);
 }
 
 .dialog {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-4);
   width: 100%;
   max-width: 480px;
-  padding: 20px;
+  padding: var(--space-5);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
   background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 .title {
   margin: 0;
   font-size: 18px;
+  font-weight: 600;
 }
 
 .limit {
-  margin: 0;
+  margin: calc(var(--space-3) * -1) 0 0;
   color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
+/* Mode: each option is a selectable row; the radio stays a real radio. */
 .modes {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
   margin: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  padding: 0;
+  border: 0;
 }
 
 .modes legend {
-  padding: 0 4px;
+  margin-bottom: var(--space-2);
+  padding: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .option {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  transition:
+    border-color 0.12s,
+    background-color 0.12s;
+}
+
+.option:hover {
+  border-color: var(--border-hover);
+}
+
+.option.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .choice {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* The label's hit area covers the whole row, so clicking the hint picks the option too. */
+.option .choice::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.choice input {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
 }
 
 .hint {
-  margin: 0 0 0 24px;
+  margin: 0 0 0 25px;
   color: var(--muted);
   font-size: 12px;
 }
 
+.toggle {
+  font-weight: 400;
+}
+
 .error {
   margin: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--danger);
-  border-radius: 4px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid rgba(240, 97, 109, 0.4);
+  border-radius: var(--radius-sm);
+  background: rgba(240, 97, 109, 0.08);
   color: var(--danger);
 }
 
 .actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
 }

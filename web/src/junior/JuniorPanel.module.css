@@ -1,25 +1,26 @@
+/* Header, message list, composer pinned at the bottom. The report's coach (CoachPanel.module.css) matches. */
 .panel {
   display: flex;
   flex-direction: column;
+  gap: var(--space-3);
   height: 100%;
   min-height: 0;
-  gap: 8px;
 }
 
 .header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .title {
   margin: 0;
-  font-size: 11px;
-  font-weight: 400;
   color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .model {
@@ -28,23 +29,23 @@
 }
 
 .contextNote {
-  margin: 0;
+  margin: calc(var(--space-2) * -1) 0 0;
   color: var(--muted);
   font-size: 12px;
 }
 
 .list {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 10px;
   min-height: 0;
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .list:focus-visible,
 .codePre:focus-visible {
-  outline: 1px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .empty {
@@ -54,25 +55,33 @@
 
 .message {
   max-width: 100%;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   overflow-wrap: anywhere;
 }
 
+/* You: right-aligned, tinted. The junior: full width, on the darker well. */
 .user {
   align-self: flex-end;
-  background: var(--bg);
+  max-width: 88%;
+  border-color: rgba(91, 157, 255, 0.25);
+  background: var(--accent-soft);
 }
 
 .assistant {
   align-self: stretch;
-  background: var(--panel);
+  border-color: var(--border);
+  background: var(--bg);
 }
 
 .userText {
   margin: 0;
   white-space: pre-wrap;
+}
+
+.prose {
+  line-height: 1.55;
 }
 
 .prose > :first-child {
@@ -81,6 +90,21 @@
 
 .prose > :last-child {
   margin-bottom: 0;
+}
+
+.prose p {
+  margin: 0 0 var(--space-2);
+}
+
+.prose code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.prose :not(pre) > code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--raised);
 }
 
 .usage {
@@ -97,17 +121,18 @@
 
 .notice {
   margin: 0;
-  padding: 6px 10px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
   border-left: 3px solid var(--danger);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
 }
 
+/* File chips: sent with a message, or attached to the next one */
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-1);
   margin: 6px 0 0;
   padding: 0;
   list-style: none;
@@ -116,14 +141,16 @@
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   max-width: 100%;
+  min-height: 22px;
   padding: 1px 8px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--raised);
   color: var(--muted);
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
   overflow-wrap: anywhere;
 }
 
@@ -132,74 +159,55 @@
 }
 
 .chipRemove,
-.chipButton,
-.smallButton,
-.send {
-  font: inherit;
-  color: var(--text);
+.chipButton {
+  border: 1px solid transparent;
   background: transparent;
-  border: 1px solid var(--border);
+  color: var(--muted);
+  font: inherit;
   cursor: pointer;
 }
 
 .chipRemove {
-  padding: 0 4px;
-  border: none;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 3px;
+  font-family: var(--font-sans);
+  font-size: 14px;
   line-height: 1;
 }
 
+.chipRemove:hover:not(:disabled) {
+  color: var(--text);
+}
+
+/* "+ path": attach the open file */
 .chipButton {
-  padding: 1px 8px;
-  border-radius: 10px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-color: var(--border-strong);
+  border-style: dashed;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-family: var(--font-mono);
   font-size: 12px;
+}
+
+.chipButton:hover:not(:disabled) {
+  border-color: var(--accent);
   color: var(--accent);
 }
 
-.smallButton {
-  padding: 1px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-}
-
-.send {
-  align-self: flex-end;
-  padding: 4px 16px;
-  border-radius: 4px;
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--bg);
-}
-
-.chipRemove:hover:not(:disabled),
-.chipButton:hover:not(:disabled),
-.smallButton:hover:not(:disabled) {
-  border-color: var(--accent);
-}
-
-.chipRemove:focus-visible,
-.chipButton:focus-visible,
-.smallButton:focus-visible,
-.send:focus-visible,
-.select:focus-visible,
-.input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
 .chipRemove:disabled,
-.chipButton:disabled,
-.smallButton:disabled,
-.send:disabled,
-.select:disabled,
-.input:disabled {
+.chipButton:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
 .composer {
   display: flex;
+  flex: none;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .context {
@@ -216,60 +224,55 @@
 }
 
 .select {
-  max-width: 100%;
-  font: inherit;
-  font-size: 12px;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  font-size: 13px;
 }
 
 .input {
-  width: 100%;
   resize: vertical;
-  font: inherit;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 6px 8px;
 }
 
+.send {
+  align-self: flex-end;
+}
+
+/* Code cards in the junior's answers */
 .codeCard {
-  margin: 8px 0;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg);
+  margin: var(--space-2) 0;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--raised);
 }
 
 .codeBar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 2px 8px;
-  border-bottom: 1px solid var(--border);
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) 10px;
+  border-bottom: 1px solid var(--border-strong);
 }
 
 .codeLang {
   color: var(--muted);
   font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .codeActions {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .codePre {
   margin: 0;
-  padding: 8px;
+  padding: 10px;
   overflow-x: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
+  line-height: 1.5;
 }
 
 /* Learn mode: the planted-bug strip on a code card */
@@ -277,8 +280,8 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border);
+  padding: var(--space-2) 10px;
+  border-bottom: 1px solid var(--border-strong);
   border-left: 3px solid var(--danger);
   background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
@@ -296,12 +299,12 @@
 .plantedActions {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .plantedHints {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   margin: 0;
   padding-left: 18px;
   overflow-wrap: anywhere;

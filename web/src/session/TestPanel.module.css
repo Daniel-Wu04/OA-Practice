@@ -6,76 +6,78 @@
 .toolbar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-
-.runButton {
-  padding: 4px 12px;
-  border: 1px solid var(--accent);
-  border-radius: 4px;
-  background: var(--accent);
-  color: #fff;
-  font: inherit;
-  cursor: pointer;
-}
-
-.runButton:disabled {
-  border-color: var(--border);
-  background: var(--border);
-  color: var(--muted);
-  cursor: not-allowed;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
 }
 
 .summary {
   color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 .summary[data-state='pass'] {
   color: var(--success);
+  font-weight: 600;
 }
 
 .summary[data-state='fail'] {
   color: var(--danger);
+  font-weight: 600;
 }
 
 .duration {
   color: var(--muted);
+  font-weight: 400;
 }
 
 .banner {
-  margin-bottom: 8px;
-  padding: 6px 8px;
-  border: 1px solid var(--danger);
-  border-radius: 4px;
+  margin-bottom: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid rgba(240, 97, 109, 0.4);
+  border-left: 3px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: rgba(240, 97, 109, 0.06);
   color: var(--danger);
 }
 
 .suiteMessage {
   max-height: 160px;
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   overflow: auto;
   color: var(--text);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   white-space: pre-wrap;
 }
 
+/* Results: one row per test, failures first, the status in a chip at the start of the row. */
 .list {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   list-style: none;
 }
 
-.row {
-  border-bottom: 1px solid var(--border);
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.row:has(.status[data-status='failed']) {
+  box-shadow: inset 3px 0 0 var(--danger);
+  background: rgba(240, 97, 109, 0.05);
 }
 
 .rowButton,
 .rowStatic {
-  display: block;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
   width: 100%;
-  padding: 4px 0;
+  min-height: 34px;
+  padding: 7px var(--space-3);
   border: 0;
   background: none;
   color: inherit;
@@ -88,49 +90,62 @@
 }
 
 .rowButton:hover {
-  background: var(--bg);
+  background: var(--raised);
+}
+
+.rowButton:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Expand marker on a failure that has details. */
+.rowButton::after {
+  content: '';
+  flex: none;
+  align-self: center;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: rotate(-45deg);
+}
+
+.rowButton[aria-expanded='true']::after {
+  transform: rotate(45deg);
 }
 
 .status {
-  display: inline-block;
-  min-width: 56px;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
+  justify-content: center;
+  min-width: 64px;
+  align-self: center;
 }
 
-.status[data-status='failed'] {
-  color: var(--danger);
-}
-
-.status[data-status='passed'] {
-  color: var(--success);
-}
-
-.status[data-status='skipped'] {
-  color: var(--muted);
+.testName {
+  min-width: 0;
 }
 
 .testFile {
-  margin-left: 8px;
+  flex: none;
+  margin-left: auto;
   color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 
 .failure {
   max-height: 200px;
-  margin: 0 0 6px;
-  padding: 8px;
-  border-radius: 4px;
-  background: var(--bg);
+  margin: 0 var(--space-3) var(--space-2);
+  padding: var(--space-2) var(--space-3);
   overflow: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-family: var(--font-mono);
   font-size: 12px;
   white-space: pre-wrap;
 }
 
 .outputBlock {
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 
 .linkButton {
@@ -139,18 +154,23 @@
   background: none;
   color: var(--accent);
   font: inherit;
-  text-decoration: underline;
+  font-size: 13px;
   cursor: pointer;
+}
+
+.linkButton:hover {
+  text-decoration: underline;
 }
 
 .output {
   max-height: 200px;
-  margin: 6px 0 0;
-  padding: 8px;
-  border-radius: 4px;
-  background: var(--bg);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
   overflow: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-family: var(--font-mono);
   font-size: 12px;
   white-space: pre-wrap;
 }

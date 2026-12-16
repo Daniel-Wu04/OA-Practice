@@ -483,8 +483,60 @@ describe('HomePage recent sessions', () => {
 
   it('shows a dash when a session has no outcome yet', () => {
     renderHome({ sessions: [makeSummary('s-x', { scenarioTitle: 'Live one', status: 'active', outcome: undefined })] });
-    const row = screen.getByRole('button', { name: /Live one/ });
+    // The row's name starts with the title; the Continue banner's button is "Continue Live one".
+    const row = screen.getByRole('button', { name: /^Live one/ });
     expect(row).toHaveTextContent('In progress');
     expect(row).toHaveTextContent('—');
+  });
+});
+
+describe('HomePage Continue banner', () => {
+  const live = (id: string, title: string) =>
+    makeSummary(id, { scenarioTitle: title, status: 'active', outcome: undefined });
+  const done = (id: string, title: string) =>
+    makeSummary(id, { scenarioTitle: title, status: 'graded', outcome: { kind: 'tests', passed: 7, total: 7 } });
+
+  it('shows no banner when no session is in progress', () => {
+    renderHome({ sessions: [done('s-1', 'Old run'), makeSummary('s-2', { scenarioTitle: 'Ended run', status: 'ended' })] });
+    expect(screen.queryByText(/^Continue:/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Continue / })).not.toBeInTheDocument();
+  });
+
+  it('shows no banner when there are no sessions', () => {
+    renderHome({ sessions: [] });
+    expect(screen.queryByRole('button', { name: /^Continue / })).not.toBeInTheDocument();
+  });
+
+  it('shows the in-progress session above the Roadmap and opens it with Continue', async () => {
+    const { onOpenSession } = renderHome({ sessions: [done('s-old', 'Old run'), live('s-live', 'Live run')] });
+    expect(screen.getByText('Continue: Live run')).toBeInTheDocument();
+    const button = screen.getByRole('button', { name: 'Continue Live run' });
+    expect(button).toHaveTextContent('Continue');
+    const roadmapHeading = screen.getByRole('heading', { level: 2, name: 'Roadmap' });
+    expect(button.compareDocumentPosition(roadmapHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await userEvent.click(button);
+    expect(onOpenSession).toHaveBeenCalledExactlyOnceWith('s-live');
+  });
+
+  it('uses the first in-progress session in the list (newest first) when there are two', async () => {
+    const { onOpenSession } = renderHome({
+      sessions: [done('s-3', 'Graded run'), live('s-2', 'Newer live'), live('s-1', 'Older live')],
+    });
+    expect(screen.getAllByRole('button', { name: /^Continue / })).toHaveLength(1);
+    expect(screen.getByText('Continue: Newer live')).toBeInTheDocument();
+    expect(screen.queryByText('Continue: Older live')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Continue Newer live' }));
+    expect(onOpenSession).toHaveBeenCalledExactlyOnceWith('s-2');
+  });
+
+  it('keeps the page headings and their order', () => {
+    renderHome({ sessions: [live('s-live', 'Live run')] });
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Roadmap',
+      'Practice & Test',
+      'Recent sessions',
+    ]);
   });
 });

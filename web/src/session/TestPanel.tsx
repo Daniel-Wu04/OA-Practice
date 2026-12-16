@@ -5,6 +5,8 @@ import styles from './TestPanel.module.css';
 
 const STATUS_ORDER: Record<TestStatus, number> = { failed: 0, passed: 1, skipped: 2 };
 const STATUS_LABEL: Record<TestStatus, string> = { failed: 'Failed', passed: 'Passed', skipped: 'Skipped' };
+/** The status chip's colour; the status word is always in the chip. */
+const STATUS_CHIP: Record<TestStatus, string> = { failed: 'chip-danger', passed: 'chip-success', skipped: '' };
 
 function formatDuration(ms: number): string {
   return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
@@ -38,7 +40,7 @@ function TestRow({ test }: { test: TestCaseResult }) {
   // Explicit spaces: adjacent inline spans would otherwise run together in the button's accessible name.
   const head = (
     <>
-      <span className={styles.status} data-status={test.status}>
+      <span className={`chip ${STATUS_CHIP[test.status]} ${styles.status}`} data-status={test.status}>
         {STATUS_LABEL[test.status]}
       </span>{' '}
       <span className={styles.testName}>{test.name}</span>{' '}
@@ -99,7 +101,7 @@ export function TestPanel({ onRun, lastResult, disabled = false }: TestPanelProp
   return (
     <div className={styles.panel}>
       <div className={styles.toolbar}>
-        <button type="button" className={styles.runButton} onClick={handleRun} disabled={disabled || running}>
+        <button type="button" className="btn btn-sm" onClick={handleRun} disabled={disabled || running}>
           Run tests
         </button>
         <div className={styles.summary} aria-live="polite" data-state={summaryState}>

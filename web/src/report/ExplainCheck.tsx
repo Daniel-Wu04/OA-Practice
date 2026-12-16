@@ -51,6 +51,7 @@ function ExplainForm({
         const answerField = (describedBy?: string) => (
           <textarea
             id={fieldId}
+            className="field"
             required
             rows={4}
             aria-describedby={describedBy}
@@ -79,7 +80,7 @@ function ExplainForm({
           </div>
         );
       })}
-      <button type="submit" disabled={!complete}>
+      <button type="submit" className={`btn btn-primary ${styles.submitExplain}`} disabled={!complete}>
         Submit explanations
       </button>
     </form>

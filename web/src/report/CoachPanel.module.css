@@ -1,24 +1,24 @@
+/* Message and composer styles match the session's Junior AI panel (JuniorPanel.module.css). */
 .panel {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-3);
   max-width: 960px;
   margin: 0 auto;
-  padding: 0 24px 24px;
+  padding: 0 var(--space-5) var(--space-5);
 }
 
 .header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
-  margin-top: 32px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border);
+  gap: var(--space-2);
+  margin-top: var(--space-6);
 }
 
 .title {
   margin: 0;
+  font-size: 16px;
 }
 
 .model {
@@ -27,73 +27,84 @@
 }
 
 .intro {
-  margin: 0;
+  margin: calc(var(--space-2) * -1) 0 0;
   color: var(--muted);
+  font-size: 13px;
 }
 
 /* The list scrolls inside the panel so a long chat never pushes the report away. */
 .list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   max-height: 60vh;
   overflow-y: auto;
 }
 
-.list:focus-visible,
-.prose pre:focus-visible {
-  outline: 1px solid var(--accent);
+.list:focus-visible {
+  outline-offset: -2px;
 }
 
 .examples {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.example,
-.send {
-  font: inherit;
-  cursor: pointer;
-}
-
+/* Suggested questions: quiet rows that ask the coach in one click. */
 .example {
-  padding: 6px 12px;
-  color: var(--accent);
-  background: transparent;
+  padding: 7px var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
   text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.12s,
+    background-color 0.12s;
 }
 
 .example:hover {
-  border-color: var(--accent);
+  border-color: var(--border-hover);
+  background: var(--raised);
 }
 
 .message {
   max-width: 100%;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   overflow-wrap: anywhere;
 }
 
+/* You: right-aligned, tinted. The coach: full width, on the darker well. */
 .user {
   align-self: flex-end;
-  background: var(--bg);
+  max-width: 88%;
+  border-color: rgba(91, 157, 255, 0.25);
+  background: var(--accent-soft);
 }
 
 .assistant {
   align-self: stretch;
-  background: var(--panel);
+  border-color: var(--border);
+  background: var(--bg);
 }
 
 .userText {
   margin: 0;
   white-space: pre-wrap;
+}
+
+.prose {
+  line-height: 1.55;
 }
 
 .prose > :first-child {
@@ -104,19 +115,33 @@
   margin-bottom: 0;
 }
 
+.prose p {
+  margin: 0 0 var(--space-2);
+}
+
 .prose pre {
-  margin: 8px 0;
-  padding: 8px 12px;
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
   overflow: auto;
-  background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--raised);
 }
 
 .prose pre,
 .prose code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
+}
+
+.prose :not(pre) > code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--raised);
+}
+
+.prose pre:focus-visible {
+  outline-offset: -2px;
 }
 
 .usage {
@@ -131,46 +156,23 @@
   font-style: italic;
 }
 
+/* The composer stays at the bottom of the panel. */
 .composer {
   display: flex;
+  flex: none;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .input {
-  width: 100%;
   resize: vertical;
-  font: inherit;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 6px 8px;
 }
 
 .send {
   align-self: flex-end;
-  padding: 4px 16px;
-  color: var(--bg);
-  background: var(--accent);
-  border: 1px solid var(--accent);
-  border-radius: 4px;
 }
 
-.example:focus-visible,
-.send:focus-visible,
-.input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.send:disabled,
-.input:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* In-session (Learn) Coach tab: fills the 380px column instead of the centred report layout. */
+/* In-session (Learn) Coach tab and the report's coach column: fill the column instead of the centred layout. */
 .embedded {
   height: 100%;
   min-height: 0;
@@ -197,6 +199,4 @@
 
 .embedded .example {
   width: 100%;
-  padding: 4px 10px;
-  border-radius: 6px;
 }

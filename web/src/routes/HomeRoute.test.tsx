@@ -71,7 +71,8 @@ describe('HomeRoute', () => {
     );
     scenarios.resolve({ body: [scenario] });
     expect(await screen.findByRole('heading', { name: 'Tasks API' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Live one/ })).toBeInTheDocument();
+    // The recent-session row (its name starts with the title), not the Continue banner's "Continue Live one".
+    expect(screen.getByRole('button', { name: /^Live one/ })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Validation & guards' })).toBeInTheDocument();
   });
 
@@ -256,7 +257,7 @@ describe('HomeRoute', () => {
     setup();
     const user = userEvent.setup();
     render(<HomeRoute />);
-    await user.click(await screen.findByRole('button', { name: /Live one/ }));
+    await user.click(await screen.findByRole('button', { name: /^Live one/ }));
     await waitFor(() => expect(window.location.hash).toBe('#/session/s-active'));
     await user.click(screen.getByRole('button', { name: /Old one/ }));
     await waitFor(() => expect(window.location.hash).toBe('#/report/s-ended'));

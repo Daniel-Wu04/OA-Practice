@@ -10,6 +10,13 @@ const STATUS_LABELS: Record<NonNullable<ScenarioBugView['status']>, string> = {
   'checked-at-submit': 'Checked when you submit',
 };
 
+/** The status chip's colour; the status words are always in the chip. */
+const STATUS_CHIPS: Record<NonNullable<ScenarioBugView['status']>, string> = {
+  open: 'chip-accent',
+  fixed: 'chip-success',
+  'checked-at-submit': '',
+};
+
 /**
  * The playbook as a checklist, in order: done steps ticked and muted. Shared by the Guide and the report's debrief.
  * `compact` (the Guide) is one line per step; the detail moves to the row's hover `title`.
@@ -54,7 +61,7 @@ function BugItem({
       <div className={styles.bugHead}>
         <strong>{bugLabel(bug)}</strong>
         {bug.status !== undefined && (
-          <span className={`${styles.chip} ${styles[`chip-${bug.status}`]}`}>{STATUS_LABELS[bug.status]}</span>
+          <span className={`chip ${STATUS_CHIPS[bug.status]}`}>{STATUS_LABELS[bug.status]}</span>
         )}
       </div>
       {bug.hints.length > 0 && (
@@ -68,7 +75,7 @@ function BugItem({
         </ol>
       )}
       {next !== null && (
-        <button type="button" className={styles.hintButton} disabled={pending} onClick={onOpen}>
+        <button type="button" className={`btn btn-sm ${styles.hintButton}`} disabled={pending} onClick={onOpen}>
           {SCENARIO_HINT_BUTTONS[next]}
         </button>
       )}

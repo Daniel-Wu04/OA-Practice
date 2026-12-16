@@ -96,7 +96,7 @@ export function CoachPanel({
       <div className={styles.composer}>
         <textarea
           ref={inputRef}
-          className={styles.input}
+          className={`field ${styles.input}`}
           aria-label="Ask the coach"
           rows={3}
           value={text}
@@ -104,7 +104,7 @@ export function CoachPanel({
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
         />
-        <button type="button" className={styles.send} disabled={sending} onClick={send}>
+        <button type="button" className={`btn btn-primary ${styles.send}`} disabled={sending} onClick={send}>
           Send
         </button>
       </div>

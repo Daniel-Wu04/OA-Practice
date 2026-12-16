@@ -3,42 +3,34 @@
   overflow-y: auto;
 }
 
+/* A readable line length for the task text, even in a wide window. */
+.panel > * {
+  max-width: 860px;
+}
+
 .title {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-1);
   font-size: 16px;
 }
 
 .stage {
-  margin-bottom: 12px;
-  padding-bottom: 8px;
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--border);
 }
 
 .stageLine {
-  margin: 0 0 4px;
+  margin: 0 0 var(--space-1);
   color: var(--muted);
+  font-size: 13px;
 }
 
 .badge {
-  display: inline-block;
-  padding: 0 6px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font-size: 11px;
-}
-
-.badge[data-ai-allowed='true'] {
-  border-color: var(--success);
-  color: var(--success);
-}
-
-.badge[data-ai-allowed='false'] {
-  border-color: var(--danger);
-  color: var(--danger);
+  margin-left: var(--space-1);
 }
 
 .markdown {
-  line-height: 1.5;
+  line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
@@ -46,20 +38,51 @@
   margin-top: 0;
 }
 
+.markdown > :last-child {
+  margin-bottom: 0;
+}
+
+/* Task headings in proportion to the panel, not the page. */
+.markdown h1 {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: 18px;
+}
+
+.markdown h2 {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: 15px;
+}
+
+.markdown h3,
+.markdown h4 {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: 14px;
+}
+
+.markdown p,
+.markdown ul,
+.markdown ol {
+  margin: 0 0 var(--space-3);
+}
+
+.markdown li + li {
+  margin-top: 2px;
+}
+
 .markdown code {
-  padding: 1px 4px;
-  border-radius: 3px;
-  background: var(--bg);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.95em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--raised);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
 }
 
 .markdown pre {
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg);
+  padding: var(--space-2) var(--space-3);
   overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
 }
 
 .markdown pre code {

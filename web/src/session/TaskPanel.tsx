@@ -17,7 +17,10 @@ export function TaskPanel({ title, markdown, stage }: TaskPanelProps) {
         <div className={styles.stage}>
           <p className={styles.stageLine}>
             <span>{`Stage ${stage.index + 1} of ${stage.total} · ${stage.title}`}</span>{' '}
-            <span className={styles.badge} data-ai-allowed={stage.aiAllowed}>
+            <span
+              className={`chip ${stage.aiAllowed ? 'chip-success' : 'chip-danger'} ${styles.badge}`}
+              data-ai-allowed={stage.aiAllowed}
+            >
               {stage.aiAllowed ? 'AI allowed' : 'AI off'}
             </span>
           </p>

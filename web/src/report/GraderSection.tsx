@@ -60,7 +60,7 @@ export function GraderSection({
         <p>Not graded yet.</p>
         {onGrade ? (
           <>
-            <button type="button" disabled={grading} onClick={onGrade}>
+            <button type="button" className="btn btn-primary" disabled={grading} onClick={onGrade}>
               {grading ? 'Grading…' : 'Grade this session'}
             </button>
             {grading && (

@@ -25,36 +25,39 @@ export function Roadmap({ topics, starting, onLearn }: RoadmapProps) {
               <h3 className={styles.title}>{topic.title}</h3>
             </div>
             <p className={styles.blurb}>{topic.blurb}</p>
-            <ul className={styles.marks}>
-              {MARKS.map(({ key, label }) => (
-                <li
-                  key={key}
-                  className={cx(styles.mark, topic.marks[key] && styles.lit)}
-                  data-lit={topic.marks[key]}
-                  aria-label={`${label}: ${topic.marks[key] ? 'done' : 'not yet'}`}
-                >
-                  {label}
-                </li>
-              ))}
-            </ul>
-            {topic.learningScenarios.length === 0 ? (
-              <p className={styles.none}>No learning scenario yet.</p>
-            ) : (
-              <ul className={styles.learn}>
-                {topic.learningScenarios.map((scenario) => (
-                  <li key={scenario.scenarioId}>
-                    <button
-                      type="button"
-                      aria-label={`Learn ${scenario.title} — ${topic.title}`}
-                      disabled={starting}
-                      onClick={() => onLearn(scenario.scenarioId)}
-                    >
-                      Learn: {scenario.title}
-                    </button>
+            <div className={styles.foot}>
+              <ul className={styles.marks}>
+                {MARKS.map(({ key, label }) => (
+                  <li
+                    key={key}
+                    className={cx(styles.mark, topic.marks[key] && styles.lit)}
+                    data-lit={topic.marks[key]}
+                    aria-label={`${label}: ${topic.marks[key] ? 'done' : 'not yet'}`}
+                  >
+                    {label}
                   </li>
                 ))}
               </ul>
-            )}
+              {topic.learningScenarios.length === 0 ? (
+                <p className={styles.none}>No learning scenario yet.</p>
+              ) : (
+                <ul className={styles.learn}>
+                  {topic.learningScenarios.map((scenario) => (
+                    <li key={scenario.scenarioId}>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        aria-label={`Learn ${scenario.title} — ${topic.title}`}
+                        disabled={starting}
+                        onClick={() => onLearn(scenario.scenarioId)}
+                      >
+                        Learn: {scenario.title}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </li>
         ))}
       </ol>

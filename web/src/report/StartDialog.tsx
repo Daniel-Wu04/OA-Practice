@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { StartDialogProps } from '../contracts';
+import { cx } from './cx';
 import styles from './StartDialog.module.css';
 
 type Mode = 'practice' | 'test';
@@ -48,7 +49,7 @@ export function StartDialog({ scenario, starting, error, onStart, onCancel }: St
           {MODES.map((option) => {
             const hintId = `${groupId}-${option.value}-hint`;
             return (
-              <div key={option.value} className={styles.option}>
+              <div key={option.value} className={cx(styles.option, mode === option.value && styles.selected)}>
                 <label className={styles.choice}>
                   <input
                     ref={option.value === mode ? selectedRadio : undefined}
@@ -68,7 +69,7 @@ export function StartDialog({ scenario, starting, error, onStart, onCancel }: St
             );
           })}
         </fieldset>
-        <label className={styles.choice}>
+        <label className={`${styles.choice} ${styles.toggle}`}>
           <input type="checkbox" checked={unreliable} onChange={(e) => setUnreliable(e.target.checked)} />
           Unreliable junior (plants subtle bugs in some answers)
         </label>
@@ -78,10 +79,15 @@ export function StartDialog({ scenario, starting, error, onStart, onCancel }: St
           </p>
         )}
         <div className={styles.actions}>
-          <button type="button" disabled={starting} onClick={() => onStart({ mode, unreliable })}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={starting}
+            onClick={() => onStart({ mode, unreliable })}
+          >
             Start
           </button>
-          <button type="button" disabled={starting} onClick={onCancel}>
+          <button type="button" className="btn btn-quiet" disabled={starting} onClick={onCancel}>
             Cancel
           </button>
         </div>

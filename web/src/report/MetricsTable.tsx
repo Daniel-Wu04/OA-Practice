@@ -35,7 +35,9 @@ export function MetricsTable({ metrics }: { metrics: ComputedMetrics }) {
                 <td>
                   {status !== 'none' && (
                     <span
-                      className={status === 'ok' ? styles.statusOk : styles.statusFlag}
+                      className={
+                        status === 'ok' ? `chip chip-success ${styles.statusOk}` : `chip chip-danger ${styles.statusFlag}`
+                      }
                       data-status={status}
                       title={target?.label}
                     >
