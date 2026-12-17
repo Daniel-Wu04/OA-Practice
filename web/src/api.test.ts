@@ -5,6 +5,7 @@ import {
   createSession,
   endSession,
   eventsUrl,
+  getCardProgress,
   getFile,
   getLearnState,
   getReport,
@@ -18,6 +19,7 @@ import {
   listSessions,
   openHint,
   runTests,
+  saveCardAnswer,
   saveFile,
   sendCoachMessage,
   sendJuniorMessage,
@@ -195,6 +197,48 @@ describe('learn routes', () => {
       name: 'ApiError',
       status: 409,
       message: 'All hint levels are open',
+    });
+  });
+});
+
+describe('cards routes', () => {
+  it('GETs the progress without a body', async () => {
+    const progress = { 'sort-quick': { correct: true, mode: 'quiz', at: '2026-12-01T10:00:00.000Z' } };
+    const { fetchMock } = mockFetch({ 'GET /api/cards/progress': { body: progress } });
+    await expect(getCardProgress()).resolves.toEqual(progress);
+    expect(lastInit(fetchMock)).toEqual({ url: '/api/cards/progress', init: { method: 'GET' } });
+  });
+
+  it('PUTs the answer as the body with an encoded card id, and returns the stored mark', async () => {
+    const mark = { correct: false, mode: 'study', at: '2026-12-01T10:00:00.000Z' };
+    const { calls, fetchMock } = mockFetch({
+      'PUT /api/cards/progress/sort-quick': { body: mark },
+      'PUT /api/cards/progress/a%20b%2Fc': { body: mark },
+    });
+    await expect(saveCardAnswer('sort-quick', { mode: 'study', correct: false })).resolves.toEqual(mark);
+    expect(lastInit(fetchMock).url).toBe('/api/cards/progress/sort-quick');
+    expect(lastInit(fetchMock).init?.headers).toEqual({ 'Content-Type': 'application/json' });
+    await saveCardAnswer('a b/c', { mode: 'quiz', correct: true });
+    expect(calls.map((c) => [c.method, c.path, c.body])).toEqual([
+      ['PUT', '/api/cards/progress/sort-quick', { mode: 'study', correct: false }],
+      ['PUT', '/api/cards/progress/a%20b%2Fc', { mode: 'quiz', correct: true }],
+    ]);
+  });
+
+  it('rejects with the server message and status on a 400 or a 500', async () => {
+    mockFetch({
+      'PUT /api/cards/progress/Bad': { status: 400, body: { error: 'Invalid card id' } },
+      'GET /api/cards/progress': { status: 500, body: { error: 'Cannot read the cards progress file' } },
+    });
+    await expect(saveCardAnswer('Bad', { mode: 'study', correct: true })).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 400,
+      message: 'Invalid card id',
+    });
+    await expect(getCardProgress()).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 500,
+      message: 'Cannot read the cards progress file',
     });
   });
 });

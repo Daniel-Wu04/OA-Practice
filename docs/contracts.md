@@ -119,8 +119,10 @@ function loadJuniorSystemPrompt(profile: ProfileId): string;   // reads server/s
 | `GET /api/roadmap` | L5a → `RoadmapResponse` (topics in roadmap order, learning scenarios per topic, learned / practised / tested marks from submitted sessions; never a practice scenario's id, title or topics) | L5a |
 | `GET /api/learn/:sessionId` | L2, L4 (409 for a Test session) → `LearnStateResponse` (Practice: no playbook, no planted bugs, no bug topic/status while active) | L2, L4 |
 | `POST /api/learn/:sessionId/hints` | L2, L4 (404 unknown bug · 409 Test session / not active / all levels open / `planted` target in Practice) → `OpenHintResponse` | L2, L4 |
+| `GET /api/cards/progress` | Cards (D60) → `CardProgressResponse`: the latest mark per card id, `{}` when nothing is saved (500 when `<data>/cards/progress.json` is unreadable; the file is never overwritten in that state) | D60 |
+| `PUT /api/cards/progress/:cardId` | Cards (D60): body `SaveCardAnswerRequest` → the saved `CardMark` (400 bad card id, `mode` or `correct`, or more than 2000 ids). The server does not know the deck: any well-formed id (`isCardId`) is accepted | D60 |
 
-Request/response types for every route are in `shared/src/api.ts`. Every route that takes a workspace path resolves it with `safeJoin`.
+Request/response types for every route are in `shared/src/api.ts`; the cards types are in `shared/src/cards.ts`. Every route that takes a workspace path resolves it with `safeJoin`.
 
 ## Modes
 

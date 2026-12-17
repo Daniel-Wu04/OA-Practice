@@ -1,6 +1,7 @@
 import type {
   AppendEventsRequest,
   AppendEventsResponse,
+  CardProgressResponse,
   ClientEvent,
   CreateSessionRequest,
   CreateSessionResponse,
@@ -18,6 +19,8 @@ import type {
   ReportResponse,
   RoadmapResponse,
   RunTestsResponse,
+  SaveCardAnswerRequest,
+  SaveCardAnswerResponse,
   SaveFileRequest,
   SaveFileResponse,
   SendCoachMessageRequest,
@@ -175,4 +178,14 @@ export function getLearnState(sessionId: string): Promise<LearnStateResponse> {
 /** Opens the next hint level for one bug. 404 unknown bug; 409 not Learn, not active, or all levels already open. */
 export function openHint(sessionId: string, body: OpenHintRequest): Promise<OpenHintResponse> {
   return request('POST', `/api/learn/${enc(sessionId)}/hints`, body);
+}
+
+/** The latest mark per card id; a card never answered has no entry. */
+export function getCardProgress(): Promise<CardProgressResponse> {
+  return request('GET', '/api/cards/progress');
+}
+
+/** Saves the answer to one card (400 for a malformed id, mode or correct) and returns the stored mark. */
+export function saveCardAnswer(cardId: string, body: SaveCardAnswerRequest): Promise<SaveCardAnswerResponse> {
+  return request('PUT', `/api/cards/progress/${enc(cardId)}`, body);
 }

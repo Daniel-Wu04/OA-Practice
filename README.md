@@ -56,6 +56,16 @@ pnpm app:win        # builds the web app and puts a "Local Practice" shortcut on
 5. **Submit** (or let the timer run out). Hidden tests run, you explain one or two blocks of AI code you kept, and the report opens.
 6. **Review.** The report shows every bug the junior planted (the line it should have been, the line it wrote, and a plain explanation), the scenario's answer key behind a spoiler toggle, and a **coach** you can ask anything about the session.
 
+## Cards
+
+**Cards** (top bar, next to History) is a deck of about 120 DSA theory cards for the multiple-choice part of an online assessment: Big-O and analysing code, arrays and strings, linked lists / stacks / queues, hash tables, trees and heaps, graphs, sorting, searching, and recursion / DP / greedy patterns. Code snippets are Python.
+
+- **Study** flips a card: read the question, press **Show answer** (Space), then mark **Missed** (1) or **Got it** (2). A missed card comes back at the end of the round.
+- **Quiz** shows the same card as four shuffled choices (keys 1–4, Enter to check); you get the explanation after each one and a score at the end.
+- Each topic shows how many cards you know. A card counts as known when your latest answer to it, in either mode, was right. **Missed cards** gathers everything whose latest answer was wrong.
+- Progress is saved in `~/.local-practice/cards/progress.json`, so it is the same under `pnpm dev` and the desktop app. Delete that file to start over.
+- The deck is in `web/src/cards/deck/`, one file per topic. No AI is involved: Cards works the same with either provider and costs nothing.
+
 ## The AI provider
 
 | `PRACTICE_PROVIDER` | What answers | Cost |

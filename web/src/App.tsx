@@ -1,8 +1,10 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
+import { isCardTopicId } from '@lp/shared';
+import { CardsRoute } from './routes/CardsRoute';
 import { HistoryRoute } from './routes/HistoryRoute';
 import { HomeRoute } from './routes/HomeRoute';
 import { ReportRoute } from './routes/ReportRoute';
-import { historyHash, homeHash } from './routes/navigate';
+import { cardsHash, historyHash, homeHash } from './routes/navigate';
 import { Loading, NotFound } from './ui/LoadState';
 
 // Lazy so Monaco (pulled in by the Workspace) stays out of the home bundle.
@@ -25,6 +27,15 @@ function useHash(): string {
 function Route({ path }: { path: string }) {
   if (path === '/') return <HomeRoute />;
   if (path === '/history') return <HistoryRoute />;
+  if (path === '/cards') return <CardsRoute />;
+
+  if (path.startsWith('/cards/')) {
+    const [, mode, scope] = /^\/cards\/([^/]+)\/([^/]+)$/.exec(path) ?? [];
+    if ((mode === 'study' || mode === 'quiz') && (scope === 'all' || scope === 'missed' || isCardTopicId(scope))) {
+      return <CardsRoute key={`${mode}/${scope}`} mode={mode} scope={scope} />;
+    }
+    return <NotFound />;
+  }
 
   const session = /^\/session\/([^/]+)$/.exec(path);
   if (session?.[1]) {
@@ -56,6 +67,13 @@ export default function App() {
           <a href={homeHash}>Local Practice</a>
         </h1>
         <nav aria-label="Main" className="app-nav">
+          <a
+            href={cardsHash}
+            className="app-nav-link"
+            aria-current={path === '/cards' || path.startsWith('/cards/') ? 'page' : undefined}
+          >
+            Cards
+          </a>
           <a href={historyHash} className="app-nav-link" aria-current={path === '/history' ? 'page' : undefined}>
             History
           </a>

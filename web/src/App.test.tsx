@@ -23,6 +23,7 @@ beforeEach(() => {
     'GET /api/scenarios': { body: [] },
     'GET /api/sessions': { body: [] },
     'GET /api/roadmap': { body: [] },
+    'GET /api/cards/progress': { body: {} },
     [`GET /api/sessions/${SESSION_ID}`]: { body: makeView() },
     [`GET /api/junior/${SESSION_ID}/messages`]: { body: [] },
     [`GET /api/grader/${strong.summary.sessionId}/report`]: {
@@ -43,6 +44,22 @@ describe('App top bar', () => {
     expect(within(bar).getByRole('heading', { level: 1, name: 'Local Practice' })).toBeInTheDocument();
     expect(within(bar).getByRole('link', { name: 'Local Practice' })).toHaveAttribute('href', '#/');
     expect(within(bar).getByRole('link', { name: 'History' })).toHaveAttribute('href', '#/history');
+  });
+
+  it('has a Cards link before History, marked current on the cards pages only', async () => {
+    render(<App />);
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    const links = within(nav).getAllByRole('link');
+    expect(links.map((l) => l.textContent)).toEqual(['Cards', 'History']);
+    expect(within(nav).getByRole('link', { name: 'Cards' })).toHaveAttribute('href', '#/cards');
+    expect(within(nav).getByRole('link', { name: 'Cards' })).not.toHaveAttribute('aria-current');
+
+    goTo('#/cards');
+    expect(within(nav).getByRole('link', { name: 'Cards' })).toHaveAttribute('aria-current', 'page');
+    goTo('#/cards/study/sorting');
+    expect(within(nav).getByRole('link', { name: 'Cards' })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: 'History' })).not.toHaveAttribute('aria-current');
+    await screen.findByRole('button', { name: 'Show answer' });
   });
 
   it('stays on every page', async () => {
@@ -66,6 +83,45 @@ describe('App routing', () => {
     goTo('#/history');
     expect(await screen.findByText(/No sessions yet\. Finish a practice session/)).toBeInTheDocument();
   });
+
+  it('renders the Cards page at #/cards', async () => {
+    render(<App />);
+    goTo('#/cards');
+    expect(await screen.findByRole('heading', { name: 'Cards', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Study All topics' })).toHaveAttribute('href', '#/cards/study/all');
+  });
+
+  it('renders a study round at #/cards/study/<topic>', async () => {
+    render(<App />);
+    goTo('#/cards/study/sorting');
+    expect(await screen.findByRole('heading', { name: 'Sorting', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show answer' })).toBeInTheDocument();
+  });
+
+  it('renders a quiz round at #/cards/quiz/all', async () => {
+    render(<App />);
+    goTo('#/cards/quiz/all');
+    expect(await screen.findByRole('heading', { name: 'All topics', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check' })).toBeDisabled();
+  });
+
+  it('renders the Cards round afresh when the hash moves to another round', async () => {
+    render(<App />);
+    goTo('#/cards/study/sorting');
+    await screen.findByRole('heading', { name: 'Sorting', level: 1 });
+    goTo('#/cards/quiz/graphs');
+    expect(await screen.findByRole('heading', { name: 'Graphs', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check' })).toBeInTheDocument();
+  });
+
+  it.each(['#/cards/quiz/nope', '#/cards/flip/sorting', '#/cards/study', '#/cards/', '#/cards/study/sorting/x'])(
+    'renders Not found at %s',
+    (hash) => {
+      render(<App />);
+      goTo(hash);
+      expect(screen.getByRole('heading', { name: 'Not found' })).toBeInTheDocument();
+    },
+  );
 
   it('lazy-loads the Session route at #/session/<id>', async () => {
     render(<App />);

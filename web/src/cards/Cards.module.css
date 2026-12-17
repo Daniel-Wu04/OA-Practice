@@ -1,0 +1,230 @@
+/* The Cards section: the topic list (CardsPage) and the two rounds (StudyRound, QuizRound). */
+
+/* Same column as the home and history pages. */
+.page {
+  max-width: calc(1040px + 2 * var(--space-6));
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-6) var(--space-6);
+}
+
+.lead {
+  margin: 0 0 var(--space-5);
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------ Topic list */
+
+.rows {
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.rowName {
+  flex: 1 1 220px;
+  font-weight: 600;
+}
+
+.rowCount {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rowActions {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+/* ------------------------------------------------------------ Rounds */
+
+.round {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.status {
+  margin: 0 0 var(--space-4);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.card {
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.question {
+  margin: 0 0 var(--space-3);
+  font-size: 16px;
+  font-weight: 600;
+  white-space: pre-line;
+}
+
+.code {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--editor-bg);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.answer {
+  margin: 0 0 var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  white-space: pre-line;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.hint {
+  margin: var(--space-3) 0 0;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+/* ------------------------------------------------------------ Quiz */
+
+.choices {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border: 0;
+}
+
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.choiceRight {
+  border-color: var(--success);
+}
+
+.choiceWrong {
+  border-color: var(--danger);
+}
+
+.choiceLabel {
+  display: flex;
+  flex: 1 1 280px;
+  align-items: baseline;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.num {
+  flex: none;
+  min-width: 1ch;
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+
+/* A word beside the choice; the colour only backs it up. */
+.tag {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tagRight {
+  color: var(--success);
+}
+
+.tagWrong {
+  color: var(--danger);
+}
+
+.verdict {
+  margin: 0 0 var(--space-3);
+  font-weight: 600;
+}
+
+.verdictRight {
+  color: var(--success);
+}
+
+.verdictWrong {
+  color: var(--danger);
+}
+
+.score {
+  margin: 0 0 var(--space-4);
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.missedList {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.missedItem {
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.missedQuestion {
+  margin: 0 0 var(--space-1);
+  font-weight: 600;
+  white-space: pre-line;
+}
+
+.missedRight {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Read by screen readers, not drawn. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
