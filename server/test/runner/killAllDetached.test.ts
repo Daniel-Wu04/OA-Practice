@@ -9,9 +9,13 @@ afterEach(() => {
 
 describe('killAllDetached', () => {
   it('SIGKILLs an in-flight detached run and forgets it once it settles', async () => {
+    // Windows has no `sleep`: a Node process that idles for 30 s.
+    const longRunning =
+      process.platform === 'win32'
+        ? { command: process.execPath, args: ['-e', 'setTimeout(() => {}, 30000)'] }
+        : { command: 'sleep', args: ['30'] };
     const run = runDetached({
-      command: 'sleep',
-      args: ['30'],
+      ...longRunning,
       cwd: os.tmpdir(),
       env: process.env,
       timeoutMs: 60_000,
@@ -28,6 +32,7 @@ describe('killAllDetached', () => {
     expect(result.timedOut).toBe(false);
 
     // The set is empty: another call has no group left to signal.
+    // (On Windows this is trivially true: nothing there calls process.kill.)
     const kill = vi.spyOn(process, 'kill');
     killAllDetached();
     expect(kill).not.toHaveBeenCalled();

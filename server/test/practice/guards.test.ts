@@ -244,7 +244,7 @@ describe('POST /api/sessions errors', () => {
     await addToy(dataDir, 'toy-nodeps', undefined, { linkModules: false });
     const noDeps = await create({ scenarioId: 'toy-nodeps' });
     expect(noDeps.status).toBe(409);
-    expect(noDeps.body.error).toMatch(/^Dependencies missing: run npm install in .*toy-nodeps\/starter$/);
+    expect(noDeps.body.error).toMatch(/^Dependencies missing: run npm install in .*toy-nodeps[\\/]starter$/);
   });
 
   it('validates settings', async () => {

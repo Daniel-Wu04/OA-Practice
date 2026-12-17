@@ -41,6 +41,24 @@ async function toyCopy(
 
 /** pids of processes whose command line contains `text` (empty string when none). */
 function processesMentioning(text: string): string {
+  if (process.platform === 'win32') {
+    // Only node.exe: everything these tests start is Node (Jest, the straggler), whereas a shell or PowerShell
+    // that merely has `text` in its own command line (this query included, hence $PID) must never match,
+    // because the straggler test kills every pid found.
+    const quoted = text.replace(/'/g, "''");
+    const script =
+      `Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -and ` +
+      `$_.CommandLine.Contains('${quoted}') -and $_.ProcessId -ne $PID } | ForEach-Object { $_.ProcessId }`;
+    const out = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+      encoding: 'utf8',
+      windowsHide: true,
+    }).stdout;
+    return out
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line !== '')
+      .join('\n');
+  }
   const pattern = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return spawnSync('pgrep', ['-f', pattern], { encoding: 'utf8' }).stdout.trim();
 }
@@ -147,11 +165,17 @@ describe('runTests limits', () => {
   it(
     'reaps a grandchild that a test left running after a normal finish',
     async () => {
+      const onWindows = process.platform === 'win32';
+      // Windows has no `sleep`: the straggler is a Node process that carries a unique marker in its command line.
+      const marker = onWindows ? 'lp-straggler-283' : 'sleep 283';
+      const spawnLine = onWindows
+        ? "  spawn(process.execPath, ['-e', 'setTimeout(() => {}, 283000) /* lp-straggler-283 */'], { stdio: 'ignore' }).unref();"
+        : "  spawn('sleep', ['283'], { stdio: 'ignore' }).unref();";
       const cwd = await toyCopy(['starter'], {
         'tests/straggler.test.js': [
           "const { spawn } = require('child_process');",
           "test('leaves a process behind', () => {",
-          "  spawn('sleep', ['283'], { stdio: 'ignore' }).unref();",
+          spawnLine,
           '});',
           '',
         ].join('\n'),
@@ -160,20 +184,28 @@ describe('runTests limits', () => {
         const result = await runTests({ cwd, testRunner: 'jest', testPaths: ['tests/straggler.test.js'] });
         expect(result).toMatchObject({ completed: true, timedOut: false, passed: 1, total: 1 });
         // SIGKILL is delivered at once, but the process table may take a moment to drop the entry.
-        let left = processesMentioning('sleep 283');
+        let left = processesMentioning(marker);
         for (let i = 0; i < 10 && left !== ''; i += 1) {
           await new Promise((resolve) => setTimeout(resolve, 100));
-          left = processesMentioning('sleep 283');
+          left = processesMentioning(marker);
         }
         expect(left).toBe('');
       } finally {
-        spawnSync('pkill', ['-f', 'sleep 283']); // never leave it running if the assertion failed
+        // never leave it running if the assertion failed
+        if (onWindows) {
+          for (const pid of processesMentioning(marker).split('\n')) {
+            if (pid !== '') spawnSync('taskkill', ['/F', '/PID', pid], { windowsHide: true });
+          }
+        } else {
+          spawnSync('pkill', ['-f', 'sleep 283']);
+        }
       }
     },
     RUN_TIMEOUT,
   );
 
-  it(
+  // Windows has no CPU-time limit (the runner only enforces the wall-clock timeout there).
+  it.skipIf(process.platform === 'win32')(
     'kills a busy loop with the CPU limit before the timeout',
     async () => {
       const cwd = await toyCopy(['starter'], { 'tests/spin.test.js': SPIN_TEST });

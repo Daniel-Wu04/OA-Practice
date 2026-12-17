@@ -6,7 +6,7 @@ The design and every decision behind it are in [PLAN.md](PLAN.md); the research 
 
 ## Requirements
 
-- macOS or Linux, Node 24, pnpm (via `corepack enable pnpm`).
+- macOS, Linux or Windows 11, Node 24, pnpm (via `corepack enable pnpm`). On Windows, turn on **Developer Mode** (Settings > System > For developers): the server links each workspace's `node_modules` with a symlink, which Windows only allows without admin rights in Developer Mode.
 - Practice scenarios in `~/.local-practice/scenarios/` (created by Claude Code sessions — see "New scenarios").
 
 ## Run it
@@ -32,6 +32,20 @@ pnpm app:build      # builds the web app and Local Practice.app, installs it in 
 - The server log is `~/Library/Logs/Local Practice/server.log` (rewritten at each launch).
 - `pnpm dev` and the app can't run at the same time — both use port 5180. The app tells you if the port is taken.
 - Building needs Xcode (its `swiftc`).
+
+## Native app (Windows)
+
+```powershell
+pnpm app:win        # builds the web app and puts a "Local Practice" shortcut on your Desktop
+```
+
+- Double-click **Local Practice** on the Desktop. It starts the server (no console window) and shows the site in its own Chrome window with no tabs or address bar; closing that window stops the server a second or two later.
+- It uses the same data as `pnpm dev`: `%USERPROFILE%\.local-practice` (and the repo's `.env`).
+- The shortcut serves the *built* web app, so after changing `web/` run `pnpm app:win` again. Server changes apply the next time you open it. It runs the server from this checkout, so run `pnpm app:win` again if you move the repo.
+- The server log is `%LOCALAPPDATA%\Local Practice\server.log` (rewritten at each launch). The launcher tells you in a message box if something is missing or the server does not start.
+- `pnpm dev` and the shortcut can't run at the same time — both use port 5180. The launcher tells you if the port is taken.
+- It needs Google Chrome. Microsoft Edge is used as a fallback if Chrome is missing, but that path has not been tested.
+- Two limits compared with macOS: a test run has no CPU-time limit on Windows (only the wall-clock timeout stops it), and the shortcut shows the PowerShell icon.
 
 ## A session
 

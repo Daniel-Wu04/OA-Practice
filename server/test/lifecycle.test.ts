@@ -190,8 +190,10 @@ describe('processIsAlive', () => {
   it('with the real process.kill: this process is alive, an exited one is not', () => {
     vi.useRealTimers();
     expect(processIsAlive(process.pid)).toBe(true);
-    expect(processIsAlive(1)).toBe(true); // launchd/init: EPERM for a normal user, still "alive"
-    const exited = spawnSync('true');
+    // launchd/init: EPERM for a normal user, still "alive". Windows has no pid 1; pid 4 (System) gives EPERM too.
+    expect(processIsAlive(process.platform === 'win32' ? 4 : 1)).toBe(true);
+    const exited =
+      process.platform === 'win32' ? spawnSync(process.execPath, ['-e', '']) : spawnSync('true');
     expect(exited.pid).toBeGreaterThan(1);
     expect(processIsAlive(exited.pid)).toBe(false);
   });

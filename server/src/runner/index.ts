@@ -10,8 +10,8 @@ export interface RunTestsOptions {
   cwd: string;                 // a prepared directory with node_modules present (symlink is fine)
   testRunner: 'jest';
   testPaths?: string[];        // relative to cwd; default: all tests
-  timeoutMs?: number;          // default 60_000; kill the whole process group when exceeded
-  cpuSeconds?: number;         // default 60; enforced with `ulimit -t` via /bin/sh
+  timeoutMs?: number;          // default 60_000; kill the whole process group (Windows: process tree) when exceeded
+  cpuSeconds?: number;         // default 60; enforced with `ulimit -t` via /bin/sh on macOS/Linux; validated but NOT enforced on Windows (no CPU-time limit there, only timeoutMs)
 }
 
 const DEFAULT_TIMEOUT_MS = 60_000;
@@ -49,9 +49,16 @@ export async function runTests(opts: RunTestsOptions): Promise<TestRunResult> {
       '--forceExit',
       ...(testPaths ? ['--runTestsByPath', ...testPaths] : []),
     ];
+    // Windows has no `ulimit` and no /bin/sh: run Jest directly; only the wall-clock timeoutMs limits it there.
+    const launch: { command: string; args: string[] } =
+      process.platform === 'win32'
+        ? { command: process.execPath, args: [jestBin, ...jestArgs] }
+        : {
+            command: '/bin/sh',
+            args: ['-c', ULIMIT_SCRIPT, 'sh', String(cpuSeconds), process.execPath, jestBin, ...jestArgs],
+          };
     const run = await runDetached({
-      command: '/bin/sh',
-      args: ['-c', ULIMIT_SCRIPT, 'sh', String(cpuSeconds), process.execPath, jestBin, ...jestArgs],
+      ...launch,
       cwd,
       env: childEnv(),
       timeoutMs,
