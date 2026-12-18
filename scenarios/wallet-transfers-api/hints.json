@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "bugs": [
+    {
+      "id": "deposit-route-method",
+      "topic": "rest-contracts",
+      "hints": [
+        "Adding money answers 404 with `Cannot POST /wallet/deposits`. That body comes from the catch-all for requests that matched no route, not from the deposit code itself. Which routes does the app really register under `/wallet`?",
+        "The wallet routes are declared in `src/routes/wallet.js` (mounted at `/wallet` in `src/routes/index.js`). Compare the HTTP method the deposit route is registered with and the method the client and the test send.",
+        "The deposit route is registered with `router.put`, so a `POST /wallet/deposits` never reaches it. Creating a deposit is a POST: `router.post('/deposits', requireActiveAccount, walletController.deposit);`."
+      ],
+      "tests": [
+        "tests/wallet.test.js > POST /wallet/deposits adds the money to the wallet and records a deposit",
+        "tests/wallet.hidden.test.js > wallet transfers API (hidden) POST /wallet/deposits adds up repeated deposits and rejects a zero amount"
+      ]
+    },
+    {
+      "id": "history-page-offset",
+      "topic": "boundaries",
+      "hints": [
+        "Ask for page 1 of the history with `limit=3` and compare the ids with the newest transactions in the seed data. Which page do the items you got really belong to? Then try the last page.",
+        "`paginate` in `src/utils/pagination.js`, where it works out the index the page starts at. Pages are numbered from 1 (see `parsePagination` just above it).",
+        "`page * limit` counts pages as if they started at 0, so page 1 skips the first `limit` items and the last page always comes back empty. Start one page earlier: `const start = (page - 1) * limit;`."
+      ],
+      "tests": [
+        "tests/wallet.test.js > GET /wallet/transactions starts the first page with the most recent transactions",
+        "tests/wallet.hidden.test.js > wallet transfers API (hidden) GET /wallet/transactions returns a short last page, then an empty page"
+      ]
+    },
+    {
+      "id": "user-search-case",
+      "topic": "types-coercion",
+      "hints": [
+        "Search for `carter`, then for `Carter`. Neither finds Ben Carter. Follow the search term from the query string to the comparison and watch what happens to its letter case on the way.",
+        "`searchUsers` in `src/services/userService.js` prepares the term; `search` in `src/repositories/userRepository.js` compares it with each stored user. Look at how each side of the name comparison is prepared.",
+        "The service lower-cases the term, but the repository compares it with the name exactly as stored (`Ben Carter`), so a name with any capital letter can never match. Lower-case the name too: `user.name.toLowerCase().includes(term)`."
+      ],
+      "tests": [
+        "tests/transfers.test.js > GET /users finds people to pay by part of their name",
+        "tests/wallet.hidden.test.js > wallet transfers API (hidden) GET /users?search= ignores letter case and spaces for a second user"
+      ]
+    },
+    {
+      "id": "unknown-recipient-404",
+      "topic": "validation-guards",
+      "hints": [
+        "Send money to a user id that does not exist. A 500 means the code crashed instead of deciding anything: look for a value that can be missing but is used as if it were always there.",
+        "`createTransfer` in `src/services/transferService.js`, just after the recipient is loaded. Compare it with how `getTransferForUser` in the same file handles a record that was not found.",
+        "`userRepository.findById` returns `null` for an unknown id, and the next line reads `recipient.status` from it, which throws a TypeError and becomes a 500. Check for it first: `if (!recipient) { throw new NotFoundError('Recipient not found'); }`."
+      ],
+      "tests": [
+        "tests/transfers.test.js > POST /transfers returns 404 when the recipient does not exist",
+        "tests/wallet.hidden.test.js > wallet transfers API (hidden) POST /transfers to an unknown user id sent as text returns 404 and moves no money"
+      ]
+    },
+    {
+      "id": "transaction-ownership",
+      "topic": "validation-guards",
+      "hints": [
+        "Sign in as one user and fetch a single transaction by id, using an id from someone else's history. What comes back? No visible test asks this, but the detail view of the history screen uses this route.",
+        "`getTransaction` in `src/services/transactionService.js`. Check which of its parameters it actually uses, and compare it with `getTransferForUser` in `src/services/transferService.js`.",
+        "`getTransaction` receives the signed-in `user` but never checks that the ledger row belongs to them, so anyone can read anyone's transactions. Treat another user's row as missing, as transfers do: `if (!transaction || transaction.userId !== user.id) { throw new NotFoundError('Transaction not found'); }`."
+      ],
+      "tests": [
+        "tests/wallet.hidden.test.js > wallet transfers API (hidden) GET /wallet/transactions/:id does not show another user's transaction"
+      ]
+    }
+  ]
+}

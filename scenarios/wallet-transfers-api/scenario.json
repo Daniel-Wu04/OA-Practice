@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "wallet-transfers-api",
+  "title": "Wallet transfers API",
+  "profile": "amazon-oa",
+  "summary": "A layered Express payments wallet API with deposits, transfers between users and paged history, a support ticket and failing tests.",
+  "timeLimitMinutes": 60,
+  "language": "javascript",
+  "testRunner": "jest",
+  "taskFile": "README.md",
+  "readOnlyPaths": ["README.md", "tests/"],
+  "visibleTestPaths": ["tests/"],
+  "stages": [
+    {
+      "id": "main",
+      "title": "Make the failing tests pass",
+      "description": "Read the support ticket in `README.md`, then find and repair the problems in `src/` so that every test passes, without changing `README.md` or anything in `tests/`.",
+      "aiAllowed": true
+    }
+  ],
+  "createdAt": "2026-12-16",
+  "author": "opus-subagent",
+  "topics": ["validation-guards", "types-coercion", "rest-contracts", "boundaries"]
+}
