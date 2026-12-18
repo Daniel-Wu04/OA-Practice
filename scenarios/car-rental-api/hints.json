@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "bugs": [
+    {
+      "id": "car-update-method",
+      "topic": "rest-contracts",
+      "hints": [
+        "Send `PATCH /cars/1` as that car's owner (`x-user-id: 1`) and read the error body. It does not come from any car handler: it says no route matched at all. Which HTTP methods does this API actually accept on `/cars/:id`?",
+        "The car routes are declared in `src/routes/cars.js`. Compare the method used for the update route with the one clients and tests send (`PATCH`, a partial update).",
+        "The update route is registered with `router.put(...)`, so a `PATCH /cars/:id` falls through to the 404 \"Cannot PATCH /cars/1\" handler. Register it as `router.patch('/:id', authenticate, requireCarOwner, carsController.updateCar);`."
+      ],
+      "tests": [
+        "tests/rentals.hidden.test.js > car rental API (hidden) PATCH /cars/:id saves the owner's changes"
+      ]
+    },
+    {
+      "id": "car-owner-check",
+      "topic": "validation-guards",
+      "hints": [
+        "Once owners can edit cars again, sign in as owner 2 and edit car 1, which belongs to owner 1. What should happen, and what does happen? The same guard protects `GET /cars/:id/bookings`.",
+        "`requireCarOwner` in `src/middleware/ownership.js`, the middleware both of those routes use. Read its 403 condition: what does it actually compare?",
+        "The middleware only checks that the caller has the owner role (`req.user.role !== 'owner'`), so any owner can manage any car. Compare the car's owner with the caller instead: `if (car.ownerId !== req.user.id) { throw new ForbiddenError('You can only manage your own cars'); }`."
+      ],
+      "tests": [
+        "tests/rentals.hidden.test.js > car rental API (hidden) GET /cars/:id/bookings is only open to the car's owner"
+      ]
+    },
+    {
+      "id": "booking-unknown-car",
+      "topic": "validation-guards",
+      "hints": [
+        "Try to book a car that does not exist, for example `POST /cars/999/bookings` with valid dates. A 500 means some code assumed something that was not true. What value reaches the booking logic when there is no such car?",
+        "`createBooking` in `src/controllers/bookingsController.js`. Compare it with `getCar` in `src/controllers/carsController.js` and with `src/middleware/ownership.js`: what do they do with the result of `carService.findCar` that this handler does not?",
+        "`carService.findCar` returns null for an unknown id, and `createBooking` hands that null straight to the service, which crashes on `car.listed`. Check for it before calling the service: `if (!car) { throw new NotFoundError('Car not found'); }`."
+      ],
+      "tests": [
+        "tests/rentals.hidden.test.js > car rental API (hidden) POST /cars/:id/bookings answers 404 for any car id that does not exist"
+      ]
+    },
+    {
+      "id": "booking-date-type-check",
+      "topic": "validation-guards",
+      "hints": [
+        "Book an existing car but leave out `endDate`, or send it as a number. The booking code clearly means to answer 400 for bad dates, yet you get 500. Find the line that throws before that 400 check is reached.",
+        "Follow `input.endDate` from `createBooking` in `src/services/bookingService.js` into `parseDay` in `src/utils/dates.js`. What does `parseDay` assume about its argument?",
+        "`parseDay` calls `value.trim()` without checking that `value` is a string, so `undefined`, `null` or a number throws a TypeError, which the error handler turns into a 500. Return null for anything that is not a string, first thing in the function: `if (typeof value !== 'string') { return null; }`."
+      ],
+      "tests": [
+        "tests/rentals.hidden.test.js > car rental API (hidden) POST /cars/:id/bookings answers 400 when a date is missing or is not text"
+      ]
+    },
+    {
+      "id": "search-page-slice",
+      "topic": "boundaries",
+      "hints": [
+        "Page 1 of `GET /cars?city=Seattle&limit=2` looks right, but `page=2` comes back empty although `total` says there are 4 matches. Work out by hand which positions page 2 should cover, then check what the code asks for.",
+        "The `paginate` middleware in `src/middleware/pagination.js` computes `offset` correctly. Look at how `search` in `src/repositories/carRepository.js` uses `offset` and `limit`.",
+        "`Array.prototype.slice(start, end)` takes an end position, not a count. `matching.slice(offset, limit)` only works on page 1; on later pages the end is not past the start, so the page is empty. Use `matching.slice(offset, offset + limit)`."
+      ],
+      "tests": [
+        "tests/cars.test.js > GET /cars returns the requested page of results",
+        "tests/rentals.hidden.test.js > car rental API (hidden) GET /cars returns the last partial page and an empty page past the end"
+      ]
+    },
+    {
+      "id": "owner-bookings-car-id-type",
+      "topic": "types-coercion",
+      "hints": [
+        "`GET /owner/bookings` as owner 1 lists their bookings, but adding `?carId=2` (a car they own) returns an empty list. Print `carId` and `typeof carId` next to the ids it is compared with.",
+        "`listOwnerBookings` in `src/services/bookingService.js`, where the owner's car ids are narrowed to the requested `carId`.",
+        "Query string values are always strings, so `id === carId` compares the number 2 with the string \"2\" and never matches. Parse it the way the other id lookups do: `carIds = carIds.filter((id) => id === parseId(carId));`."
+      ],
+      "tests": [
+        "tests/bookings.test.js > GET /owner/bookings narrows the owner's bookings to one car"
+      ]
+    },
+    {
+      "id": "owner-blocks-renter",
+      "topic": "validation-guards",
+      "hints": [
+        "This one is the new feature from Task 2 in the README, not a regression: `POST /owner/blocked-renters` does not exist yet. Split it into two parts: saving who an owner has blocked, and refusing bookings from those renters.",
+        "Follow the existing layers for an owner endpoint: a route in `src/routes/owner.js`, a handler in `src/controllers/ownerController.js`, the logic in `src/services/bookingService.js` (the 403 belongs in `createBooking`), and a way to save the list through `src/repositories/userRepository.js`, which today can only read users.",
+        "Add `router.post('/blocked-renters', ownerController.blockRenter)`; a handler that answers `res.status(201).json(result)`; a service function that rejects a `renterId` that is not a positive integer with 400, a missing or non-renter user with `NotFoundError('Renter not found')`, and saves a sorted, de-duplicated `blockedRenterIds` on the owner through a new `userRepository.update(id, changes)`; then, in `createBooking`, load the car's owner and throw `ForbiddenError('The owner of this car is not accepting bookings from you')` when their list includes the renter."
+      ],
+      "tests": [
+        "tests/bookings.test.js > POST /owner/blocked-renters stops a blocked renter from booking the owner's cars",
+        "tests/rentals.hidden.test.js > car rental API (hidden) blocking is per owner, has no duplicates and only accepts known renters"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "car-rental-api",
+  "title": "Car rental API",
+  "profile": "amazon-oa",
+  "summary": "A layered Express backend for a peer-to-peer car rental service, with a support ticket and failing tests.",
+  "timeLimitMinutes": 60,
+  "language": "javascript",
+  "testRunner": "jest",
+  "taskFile": "README.md",
+  "readOnlyPaths": ["README.md", "tests/"],
+  "visibleTestPaths": ["tests/"],
+  "stages": [
+    {
+      "id": "main",
+      "title": "Make the failing tests pass",
+      "description": "Work through the ticket in `README.md` by changing code in `src/` until every test passes. Do not change `README.md` or anything in `tests/`.",
+      "aiAllowed": true
+    }
+  ],
+  "createdAt": "2026-12-16",
+  "author": "opus-subagent",
+  "topics": ["validation-guards", "types-coercion", "rest-contracts", "boundaries"]
+}
