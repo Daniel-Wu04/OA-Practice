@@ -11,6 +11,7 @@
     "test": "pnpm -r run test",
     "typecheck": "pnpm -r run typecheck",
     "validate": "pnpm --filter ./server exec tsx scripts/validate-scenario.ts",
+    "scenarios:install": "pnpm --filter ./server exec tsx scripts/install-scenarios.ts",
     "fixtures:install": "npm install --prefix fixtures/scenarios/toy/starter",
     "app:build": "bash app/build.sh",
     "app:win": "powershell -NoProfile -ExecutionPolicy Bypass -File app/windows/install.ps1"

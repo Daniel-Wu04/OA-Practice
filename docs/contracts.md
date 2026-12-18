@@ -25,7 +25,7 @@ Wave 0, 2026-10-10. Rulings live in [PLAN.md](../PLAN.md) → Decisions; this fi
 | 8 Session UI | `web/src/session/` | `TaskPanel`, `Timer`, `TestPanel`, `NotesPanel` |
 | 9 Junior UI | `web/src/junior/` | `JuniorPanel` |
 | 10 Report UI | `web/src/report/` | `HomePage`, `ReportPage`, `HistoryPage` |
-| 11–12 Scenarios | `~/.local-practice/scenarios/<id>/` (outside the repo) | — |
+| 11–12 Scenarios | `~/.local-practice/scenarios/<id>/` (the app reads them only from there); the bundled ones are also in `scenarios/<id>/` and are copied in by `pnpm scenarios:install` (D65) | — |
 
 Lead-owned, read-only for builders: `shared/src/`, `web/src/contracts.ts`, `docs/`, `fixtures/`, `server/src/junior/prompts/*.md`, `server/src/app.ts`, `server/src/index.ts`, `web/src/App.tsx`.
 

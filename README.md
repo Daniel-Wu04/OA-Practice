@@ -7,18 +7,25 @@ The design and every decision behind it are in [PLAN.md](PLAN.md); the grading r
 ## Requirements
 
 - macOS, Linux or Windows 11, Node 24, pnpm (via `corepack enable pnpm`). On Windows, turn on **Developer Mode** (Settings > System > For developers): the server links each workspace's `node_modules` with a symlink, which Windows only allows without admin rights in Developer Mode.
-- Practice scenarios in `~/.local-practice/scenarios/` (created by Claude Code sessions — see "New scenarios").
+- Practice scenarios: nine come with the repo and are installed by `pnpm scenarios:install` (see "Run it"). More can be written in Claude Code sessions (see "New scenarios").
 
 ## Run it
 
 ```sh
 pnpm install
+pnpm scenarios:install   # copies the bundled scenarios into your data folder and installs their packages
 pnpm dev            # server on 127.0.0.1:5180, app on http://127.0.0.1:5173
 ```
 
 Open <http://127.0.0.1:5173>, pick a scenario, and practise. Both processes listen on `127.0.0.1` only — nothing on your network can reach them.
 
 Your data (scenarios, session logs, workspaces) lives in `~/.local-practice/`, outside the repo, so solutions never show up in git or in your editor's file tree. Change it with `PRACTICE_DATA_DIR` in `.env`.
+
+## The bundled scenarios
+
+The nine scenarios in [scenarios/](scenarios/) were written for practice from public candidate reports and guesswork about the format. They are not real assessment questions and may not resemble the real thing.
+
+`pnpm scenarios:install` copies them into your data folder and runs `npm install` in each one (a download from the npm registry, about 50 MB per scenario). It never overwrites a scenario that is already in your data folder, so it is safe to run again. Each folder in `scenarios/` contains its answer key: open it only after you have practised that scenario.
 
 ## Native app (macOS)
 
@@ -141,5 +148,6 @@ node fixtures/sessions/build.mjs    # regenerate the scripted strong/weak sessio
 - `web/` — React + Vite + Monaco UI.
 - `shared/` — types shared by both (the contracts).
 - `fixtures/` — a toy scenario and scripted sessions used by tests (never used for practice).
+- `scenarios/` — the bundled practice scenarios, answer keys included (see "The bundled scenarios").
 
 Builders never make live model calls: tests use a fake provider, and prompts are tuned with stand-in agents first.
