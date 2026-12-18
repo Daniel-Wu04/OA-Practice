@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "event-tickets-api",
+  "title": "Event tickets API",
+  "profile": "amazon-oa",
+  "summary": "A layered Express event-ticketing API for organisers and attendees, with failing tests to fix.",
+  "timeLimitMinutes": 60,
+  "language": "javascript",
+  "testRunner": "jest",
+  "taskFile": "README.md",
+  "readOnlyPaths": ["README.md", "tests/"],
+  "visibleTestPaths": ["tests/"],
+  "stages": [
+    {
+      "id": "main",
+      "title": "Make the failing tests pass",
+      "description": "Find and fix the bugs in `src/` so that every test passes, without changing `README.md` or anything in `tests/`.",
+      "aiAllowed": true
+    }
+  ],
+  "createdAt": "2026-10-10",
+  "author": "opus-subagent",
+  "topics": ["validation-guards", "types-coercion", "rest-contracts", "boundaries", "async"]
+}

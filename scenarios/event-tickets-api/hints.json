@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "bugs": [
+    {
+      "id": "cancel-route-param",
+      "topic": "rest-contracts",
+      "hints": [
+        "Cancelling an order you own answers 404 \"Order not found\", even though the order exists. Before you dig into the lookup, follow the order id from the URL to the code that uses it and check what value actually arrives.",
+        "The cancel route is declared in `src/routes/orders.js`; its handler is `cancelOrder` in `src/controllers/ordersController.js`. Compare the parameter name in the route path with the name the handler reads from `req.params` (the object Express fills from the `:name` parts of the path).",
+        "The route declares `:orderId`, but `cancelOrder` reads `req.params.id`, which is always `undefined`. Rename the parameter in the route to match the other order routes: `router.post('/:id/cancel', ordersController.cancelOrder);`."
+      ],
+      "tests": [
+        "tests/orders.test.js > POST /orders/:id/cancel cancels the order and refunds the ticket price",
+        "tests/tickets.hidden.test.js > event tickets API (hidden) cancelling an order releases its tickets"
+      ]
+    },
+    {
+      "id": "create-event-status",
+      "topic": "rest-contracts",
+      "hints": [
+        "Creating an event works, but look at the HTTP status code the response carries. Compare it with what the failing test expects, and with what the other create endpoint in this API sends.",
+        "`createEvent` in `src/controllers/eventsController.js`. Put it next to `placeOrder` in `src/controllers/ordersController.js`.",
+        "`res.json(event)` answers 200 OK by default. A request that creates something should answer 201 Created: `res.status(201).json(event);`."
+      ],
+      "tests": [
+        "tests/events.test.js > POST /events lets an organiser create an event",
+        "tests/tickets.hidden.test.js > event tickets API (hidden) POST /events responds 201 and the new event can be fetched"
+      ]
+    },
+    {
+      "id": "city-filter-case",
+      "topic": "types-coercion",
+      "hints": [
+        "Filtering events with `?city=London` finds nothing. Try the same city written in lower case and compare the results.",
+        "`matches` in `src/repositories/eventRepository.js`, the city comparison. Look at how each side of that comparison is prepared. (`listEvents` in `src/services/eventService.js` builds the filter it receives.)",
+        "The stored city is lower-cased but the requested city is not, so only an all-lowercase query can ever match. Lower-case both sides: `event.city.toLowerCase() !== filter.city.toLowerCase()`."
+      ],
+      "tests": [
+        "tests/events.test.js > GET /events filters events by city",
+        "tests/tickets.hidden.test.js > event tickets API (hidden) GET /events?city= ignores letter case and surrounding spaces"
+      ]
+    },
+    {
+      "id": "orders-ownership",
+      "topic": "validation-guards",
+      "hints": [
+        "Sign in as one attendee and call `GET /orders`. Whose orders come back?",
+        "`listMyOrders` in `src/controllers/ordersController.js`, and the filters that `listOrders` in `src/services/orderService.js` accepts.",
+        "`listMyOrders` never tells the service who is asking, and `listOrders` treats every filter as optional, so it returns every user's orders. Pass the caller's id: `orderService.listOrders({ userId: req.user.id, status: req.query.status })`."
+      ],
+      "tests": [
+        "tests/orders.test.js > GET /orders returns only the signed-in user's orders",
+        "tests/tickets.hidden.test.js > event tickets API (hidden) GET /orders?status= only returns the signed-in user's orders"
+      ]
+    },
+    {
+      "id": "last-tickets-capacity",
+      "topic": "boundaries",
+      "hints": [
+        "Try to buy exactly as many tickets as are left for an event. Read the 409 error message closely: how many tickets does it say remain?",
+        "The capacity check in `placeOrder`, in `src/services/orderService.js`.",
+        "`quantity >= ticketsLeft` also rejects an order for exactly the tickets that remain, so an event can never sell out. Reject only when the order asks for more than is left: `if (quantity > ticketsLeft)`."
+      ],
+      "tests": [
+        "tests/orders.test.js > POST /events/:id/orders sells the last remaining tickets for an event",
+        "tests/tickets.hidden.test.js > event tickets API (hidden) an event sells out exactly at capacity and then rejects more orders"
+      ]
+    },
+    {
+      "id": "event-update-not-saved",
+      "topic": "async",
+      "hints": [
+        "Change an event with `PATCH /events/:id`, then fetch it again with `GET /events/:id`. Did the change stick? The PATCH response on its own can look right, and no visible test reads the event back.",
+        "`updateEvent` in `src/services/eventService.js`. Compare how it stores its changes with how `cancelOrder` in `src/services/orderService.js` stores an order, and read the comment at the top of `src/repositories/eventRepository.js` about what reads return.",
+        "The repository hands out copies of its records, and `updateEvent` changes that copy (`Object.assign(event, changes)`) without ever writing it back, so nothing is saved. Save through the repository: `const updated = await eventRepository.update(event.id, changes); return withAvailability(updated);`."
+      ],
+      "tests": [
+        "tests/tickets.hidden.test.js > event tickets API (hidden) PATCH /events/:id saves the organiser's changes"
+      ]
+    }
+  ]
+}
