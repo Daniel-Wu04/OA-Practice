@@ -112,6 +112,22 @@ describe('App routing', () => {
     expect(screen.getByRole('button', { name: 'Check' })).toBeDisabled();
   });
 
+  it('renders the whole-deck timed round at #/cards/timed/all, on its Ready screen', async () => {
+    render(<App />);
+    goTo('#/cards/timed/all');
+    expect(await screen.findByRole('heading', { name: 'Timed 20', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('link', { name: 'Cards' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('renders a subject timed round at #/cards/timed/dsa', async () => {
+    render(<App />);
+    goTo('#/cards/timed/dsa');
+    expect(await screen.findByRole('heading', { name: 'Timed 20: DSA', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+  });
+
   it('renders the Cards round afresh when the hash moves to another round', async () => {
     render(<App />);
     goTo('#/cards/study/sorting');
@@ -129,6 +145,19 @@ describe('App routing', () => {
       expect(screen.getByRole('heading', { name: 'Not found' })).toBeInTheDocument();
     },
   );
+
+  it.each([
+    '#/cards/timed/sorting',
+    '#/cards/timed/missed',
+    '#/cards/timed/nope',
+    '#/cards/timed',
+    '#/cards/timed/all/x',
+  ])('renders Not found at the timed address %s', (hash) => {
+    render(<App />);
+    goTo(hash);
+    expect(screen.getByRole('heading', { name: 'Not found' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
+  });
 
   it('lazy-loads the Session route at #/session/<id>', async () => {
     render(<App />);

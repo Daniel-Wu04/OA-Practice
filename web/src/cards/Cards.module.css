@@ -221,6 +221,29 @@
   color: var(--muted);
 }
 
+/* The explanation under a missed card in a timed round. */
+.missedWhy {
+  margin: var(--space-2) 0 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+  white-space: pre-line;
+}
+
+/* ------------------------------------------------------------ Timed round */
+
+.timer {
+  margin: 0 0 var(--space-4);
+  font-family: var(--font-mono);
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The last seconds: the colour only backs up the digits. */
+.timerLow {
+  color: var(--danger);
+}
+
 /* Read by screen readers, not drawn. */
 .srOnly {
   position: absolute;

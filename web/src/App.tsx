@@ -37,6 +37,9 @@ function Route({ path }: { path: string }) {
     ) {
       return <CardsRoute key={`${mode}/${scope}`} mode={mode} scope={scope} />;
     }
+    if (mode === 'timed' && (scope === 'all' || isCardSubjectId(scope))) {
+      return <CardsRoute key={`timed/${scope}`} mode="timed" scope={scope} />;
+    }
     return <NotFound />;
   }
 

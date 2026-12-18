@@ -65,12 +65,14 @@ describe('CardsPage', () => {
   it('links Study and Quiz for every row, with an aria-label naming the row', () => {
     renderPage({ 'sort-beta': mark(false) });
     const expected: [string, string][] = [
+      ['Start Timed 20', '#/cards/timed/all'],
       ['Study All topics', '#/cards/study/all'],
       ['Quiz All topics', '#/cards/quiz/all'],
       ['Study Missed cards', '#/cards/study/missed'],
       ['Quiz Missed cards', '#/cards/quiz/missed'],
       ['Study All DSA', '#/cards/study/dsa'],
       ['Quiz All DSA', '#/cards/quiz/dsa'],
+      ['Timed All DSA', '#/cards/timed/dsa'],
       ['Study Sorting', '#/cards/study/sorting'],
       ['Quiz Sorting', '#/cards/quiz/sorting'],
       ['Study Searching', '#/cards/study/searching'],
@@ -163,5 +165,54 @@ describe('CardsPage', () => {
       'href',
       '#/cards/quiz/system-design',
     );
+  });
+
+  it('has a Timed 20 row first, with its question count and a Start link', () => {
+    renderPage({});
+    const row = rowOf('Start Timed 20');
+    expect(row.parentElement!.firstElementChild).toBe(row);
+    expect(within(row).getByText('Timed 20')).toBeInTheDocument();
+    // The fixture deck holds four cards, all quick: fewer than 20.
+    expect(within(row).getByText('4 questions, 20 seconds each')).toBeInTheDocument();
+    const start = screen.getByRole('link', { name: 'Start Timed 20' });
+    expect(start).toHaveTextContent('Start');
+    expect(start).toHaveAttribute('href', '#/cards/timed/all');
+    expect(start).toHaveClass('btn', 'btn-primary');
+  });
+
+  it('counts the Timed 20 row at 20 questions at most', () => {
+    const big: Card[] = Array.from({ length: 25 }, (_, i) => ({ ...FIXTURE_DECK[0]!, id: `sort-copy-${i}` }));
+    renderPage({}, big);
+    expect(within(rowOf('Start Timed 20')).getByText('20 questions, 20 seconds each')).toBeInTheDocument();
+  });
+
+  it('shows no Timed 20 row and no Timed link when no card in the deck is quick', () => {
+    const long: Card = { ...FIXTURE_DECK[0]!, id: 'sort-long', question: Array(60).fill('word').join(' ') };
+    renderPage({}, [long]);
+    expect(screen.queryByText('Timed 20')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Start Timed 20' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Timed All DSA' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Study All DSA' })).toBeInTheDocument();
+  });
+
+  it('links a Timed round only on a subject row that holds a quick card', () => {
+    const long: Card = { ...FIXTURE_DECK[0]!, id: 'sd-long', topic: 'sd-data', question: Array(60).fill('word').join(' ') };
+    renderPage({}, [...FIXTURE_DECK, { ...FIXTURE_DECK[1]!, id: 'ptn-quick', topic: 'design-patterns' }, long]);
+    const ood = screen.getByRole('link', { name: 'Timed All Object-oriented design' });
+    expect(ood).toHaveAttribute('href', '#/cards/timed/ood');
+    expect(ood).toHaveClass('btn');
+    expect(ood).not.toHaveClass('btn-primary');
+    expect(screen.getByRole('link', { name: 'Timed All DSA' })).toHaveAttribute('href', '#/cards/timed/dsa');
+    // System design has a card, but it is too long to be quick.
+    expect(screen.getByRole('link', { name: 'Study All System design' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Timed All System design' })).not.toBeInTheDocument();
+  });
+
+  it('gives topic rows, All topics and Missed cards no Timed link', () => {
+    renderPage({ 'sort-beta': mark(false) });
+    expect(screen.queryByRole('link', { name: 'Timed Sorting' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Timed All topics' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Timed Missed cards' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /^Timed / })).toHaveLength(1);
   });
 });

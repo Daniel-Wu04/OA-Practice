@@ -62,8 +62,11 @@ export function QuizRound({ title, cards, onAnswer, rng = Math.random }: QuizRou
         next();
       }
     } else if (['1', '2', '3', '4'].includes(event.key)) {
-      event.preventDefault();
-      setPicked(Number(event.key) - 1);
+      // A true/false card has two choices: a key beyond them does nothing.
+      if (Number(event.key) <= question.choices.length) {
+        event.preventDefault();
+        setPicked(Number(event.key) - 1);
+      }
     } else if (event.key === 'Enter' && picked !== null) {
       event.preventDefault();
       check();

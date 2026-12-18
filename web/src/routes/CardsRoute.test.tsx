@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cardSubjectOf, type CardMark, type CardProgressResponse } from '@lp/shared';
 import { DECK } from '../cards/deck';
+import { quizChoices } from '../cards/round';
+import { quickCards } from '../cards/timed';
 import { CardsRoute } from './CardsRoute';
 import { mockFetch, resetLocation, type FetchCall, type Reply } from './testUtils';
 
@@ -234,5 +236,73 @@ describe('CardsRoute: a save that fails', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Check' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not save your answer: Invalid card id');
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
+  });
+});
+
+describe('CardsRoute: a timed round', () => {
+  const [first, second] = quickCards(DECK, 'dsa') as [(typeof DECK)[number], (typeof DECK)[number]];
+  /** With Math.random just below 1 the round keeps deck order and each four-choice card shows its right choice first. */
+  const rightChoice = (card: typeof first) => quizChoices(card, () => 0.999).indexOf(card.right);
+  const pickChoice = (n: number) => userEvent.click(screen.getAllByRole('radio')[n]!);
+  const leave = () => userEvent.click(screen.getByRole('button', { name: /^(Next|Finish)$/ }));
+
+  it('shows the Timed 20 title for its scope and waits on the Ready screen without saving anything', async () => {
+    const { calls } = mockFetch({ 'GET /api/cards/progress': { body: twoMissed } });
+    render(<CardsRoute mode="timed" scope="dsa" />);
+    expect(await screen.findByRole('heading', { name: 'Timed 20: DSA', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === 'PUT')).toEqual([]);
+  });
+
+  it('draws from the whole deck, not from the progress: the missed cards do not limit it', async () => {
+    mockFetch({ 'GET /api/cards/progress': { body: twoMissed } });
+    render(<CardsRoute mode="timed" scope="dsa" />);
+    await screen.findByRole('button', { name: 'Start' });
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }));
+    const n = Math.min(20, quickCards(DECK, 'dsa').length);
+    expect(screen.getByText(`Question 1 of ${n}`)).toBeInTheDocument();
+    expect(screen.getByText(first.question)).toBeInTheDocument();
+  });
+
+  it('sends each answer as PUT { mode: quiz, correct } for that card, and loads the progress once', async () => {
+    const { callsTo } = mockFetch({
+      'GET /api/cards/progress': { body: {} },
+      [`PUT ${putPath(first.id)}`]: saved,
+      [`PUT ${putPath(second.id)}`]: saved,
+    });
+    render(<CardsRoute mode="timed" scope="dsa" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Start' }));
+    await pickChoice(rightChoice(first));
+    await leave();
+    await pickChoice(rightChoice(second) === 0 ? 1 : 0);
+    await leave();
+    await waitFor(() => expect(callsTo('PUT', putPath(second.id))).toHaveLength(1));
+    expect(callsTo('PUT', putPath(first.id))).toHaveLength(1);
+    expect(callsTo('PUT', putPath(first.id))[0]?.body).toEqual({ mode: 'quiz', correct: true });
+    expect(callsTo('PUT', putPath(second.id))[0]?.body).toEqual({ mode: 'quiz', correct: false });
+    await settle();
+    expect(callsTo('GET', '/api/cards/progress')).toHaveLength(1);
+  });
+
+  it('shows an alert above the round when a save fails, and keeps going', async () => {
+    mockFetch({
+      'GET /api/cards/progress': { body: {} },
+      [`PUT ${putPath(first.id)}`]: { status: 500, body: { error: 'Disk full' } },
+    });
+    render(<CardsRoute mode="timed" scope="dsa" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Start' }));
+    await pickChoice(rightChoice(first));
+    await leave();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not save your answer: Disk full');
+    expect(alert).toHaveClass('route-error');
+    expect(screen.getByText(`Question 2 of ${Math.min(20, quickCards(DECK, 'dsa').length)}`)).toBeInTheDocument();
+  });
+
+  it('shows Not found for a scope that is not a subject or all', async () => {
+    mockFetch({ 'GET /api/cards/progress': { body: {} } });
+    render(<CardsRoute mode="timed" scope="sorting" />);
+    expect(await screen.findByRole('heading', { name: 'Not found' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
   });
 });

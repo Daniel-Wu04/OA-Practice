@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Card, CardProgressResponse } from '@lp/shared';
 import {
   cardsForScope,
@@ -142,6 +142,15 @@ describe('quizChoices', () => {
   it('is deterministic for a fixed rng', () => {
     expect(quizChoices(alpha!, KEEP_ORDER)).toEqual([alpha!.right, ...alpha!.wrong]);
     expect(quizChoices(alpha!, () => 0)).toEqual([...alpha!.wrong, alpha!.right]);
+  });
+
+  it('returns True then False for a true/false card, in that order whatever the rng, without calling it', () => {
+    const rng = vi.fn(() => 0);
+    const falseCard = { ...alpha!, right: 'False', wrong: ['True'] as [string] };
+    const trueCard = { ...alpha!, right: 'True', wrong: ['False'] as [string] };
+    expect(quizChoices(falseCard, rng)).toEqual(['True', 'False']);
+    expect(quizChoices(trueCard, rng)).toEqual(['True', 'False']);
+    expect(rng).not.toHaveBeenCalled();
   });
 });
 

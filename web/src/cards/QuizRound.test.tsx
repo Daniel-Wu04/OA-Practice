@@ -397,6 +397,31 @@ describe('QuizRound: keys', () => {
   });
 });
 
+describe('QuizRound: a true/false card', () => {
+  const trueFalse = { ...FIXTURE_DECK[0]!, id: 'sort-tf', right: 'False', wrong: ['True'] as [string] };
+
+  it('shows True then False although the right choice is False, and the keys beyond two do nothing', async () => {
+    // KEEP_ORDER would show the right choice (False) first if the card were shuffled.
+    const { onAnswer } = renderRound({ cards: [trueFalse] });
+    const radios = screen.getAllByRole('radio');
+    expect(radios.map((r) => r.closest('label')!.textContent)).toEqual(['1 True', '2 False']);
+    // Key 3 is not a choice: it picks nothing and prevents nothing, and Check stays disabled.
+    const notPrevented = fireEvent.keyDown(document.body, { key: '3' });
+    expect(notPrevented).toBe(true);
+    expect(radios.every((r) => !(r as HTMLInputElement).checked)).toBe(true);
+    expect(screen.getByRole('button', { name: 'Check' })).toBeDisabled();
+    fireEvent.keyDown(document.body, { key: '4' });
+    expect(screen.getByRole('button', { name: 'Check' })).toBeDisabled();
+    // Key 2 picks False, which is right; Enter checks it.
+    await userEvent.keyboard('2');
+    expect(choice(2)).toBeChecked();
+    await userEvent.keyboard('{Enter}');
+    expect(onAnswer).toHaveBeenCalledTimes(1);
+    expect(onAnswer).toHaveBeenCalledWith('sort-tf', true);
+    expect(screen.getByRole('status')).toHaveTextContent('Correct.');
+  });
+});
+
 describe('QuizRound: keys after a mouse pick (focus on the radio)', () => {
   it('Enter checks and number keys move the selection while a choice has the focus', async () => {
     const { onAnswer } = renderRound();

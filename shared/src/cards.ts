@@ -1,6 +1,6 @@
 /**
- * Theory cards (PLAN.md D60, D61): one deck in three subjects (DSA, object-oriented design, system design),
- * practised as flip cards (Study) or multiple choice (Quiz).
+ * Theory cards (PLAN.md D60 to D62): one deck in four subjects (DSA, object-oriented design, software
+ * fundamentals, system design), practised as flip cards (Study), multiple choice (Quiz) or a timed round.
  * The deck itself lives in `web/src/cards/deck/`; the server stores only the latest answer per card id.
  */
 
@@ -8,6 +8,7 @@
 export const CARD_SUBJECTS = [
   { id: 'dsa', title: 'DSA' },
   { id: 'ood', title: 'Object-oriented design' },
+  { id: 'fundamentals', title: 'Software fundamentals' },
   { id: 'system-design', title: 'System design' },
 ] as const;
 export type CardSubjectId = (typeof CARD_SUBJECTS)[number]['id'];
@@ -34,6 +35,10 @@ export const CARD_TOPICS = [
   { id: 'design-principles', subject: 'ood', prefix: 'prin', title: 'SOLID and design principles' },
   { id: 'design-patterns', subject: 'ood', prefix: 'ptn', title: 'Design patterns' },
   { id: 'design-problems', subject: 'ood', prefix: 'ood', title: 'Classic design problems' },
+  { id: 'concurrency', subject: 'fundamentals', prefix: 'conc', title: 'Concurrency' },
+  { id: 'memory-machine', subject: 'fundamentals', prefix: 'mem', title: 'Memory and the machine' },
+  { id: 'networking', subject: 'fundamentals', prefix: 'net', title: 'Networking and the web' },
+  { id: 'software-engineering', subject: 'fundamentals', prefix: 'swe', title: 'General software engineering' },
   { id: 'sd-building-blocks', subject: 'system-design', prefix: 'sdb', title: 'Building blocks' },
   { id: 'sd-data', subject: 'system-design', prefix: 'sdd', title: 'Data storage' },
   { id: 'sd-scaling', subject: 'system-design', prefix: 'sds', title: 'Scaling, reliability and estimation' },
@@ -61,14 +66,23 @@ export interface Card {
   id: string;
   topic: CardTopicId;
   question: string;
-  /** Preformatted block shown under the question: a short Python snippet, or a small diagram. */
+  /** Preformatted block shown under the question: a short Python or pseudocode snippet, or a small diagram. */
   code?: string;
   /** Study mode: shown after "Show answer". Quiz mode: shown as the explanation after "Check". */
   answer: string;
   /** Quiz mode: the correct choice. */
   right: string;
-  /** Quiz mode: the three wrong choices. The four choices are shuffled when shown. */
-  wrong: [string, string, string];
+  /**
+   * Quiz mode: the three wrong choices; the four choices are shuffled when shown.
+   * A true/false card has one wrong choice instead: `right` is 'True' or 'False', `wrong[0]` is the other,
+   * and the two are always shown as True, then False.
+   */
+  wrong: [string, string, string] | [string];
+}
+
+/** True for a true/false card (one wrong choice). */
+export function isTrueFalseCard(card: Card): boolean {
+  return card.wrong.length === 1;
 }
 
 export type CardMode = 'study' | 'quiz';

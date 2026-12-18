@@ -3,6 +3,7 @@ import {
   CARD_TOPICS,
   cardSubjectOf,
   isCardSubjectId,
+  isTrueFalseCard,
   type Card,
   type CardProgressResponse,
 } from '@lp/shared';
@@ -44,8 +45,9 @@ export function scopeTitle(scope: CardScope): string {
   return CARD_TOPICS.find((topic) => topic.id === scope)?.title ?? scope;
 }
 
-/** The right answer and the three wrong ones, shuffled. */
+/** The right answer and the three wrong ones, shuffled. A true/false card is always True, then False (rng unused). */
 export function quizChoices(card: Card, rng: () => number): string[] {
+  if (isTrueFalseCard(card)) return ['True', 'False'];
   return shuffle([card.right, ...card.wrong], rng);
 }
 

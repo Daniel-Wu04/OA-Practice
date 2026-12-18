@@ -1,4 +1,5 @@
 import type { CardMode, CardSubjectId, CardTopicId, SessionSummary } from '@lp/shared';
+import type { TimedScope } from '../cards/timed';
 
 export const homeHash = '#/';
 export const historyHash = '#/history';
@@ -6,6 +7,7 @@ export const cardsHash = '#/cards';
 /** What a round practises: one topic, one whole subject, the whole deck, or the cards last answered wrong. */
 export type CardScope = CardTopicId | CardSubjectId | 'all' | 'missed';
 export const cardsRoundHash = (mode: CardMode, scope: CardScope) => `#/cards/${mode}/${scope}`;
+export const cardsTimedHash = (scope: TimedScope) => `#/cards/timed/${scope}`;
 export const sessionHash = (sessionId: string) => `#/session/${encodeURIComponent(sessionId)}`;
 export const reportHash = (sessionId: string) => `#/report/${encodeURIComponent(sessionId)}`;
 
