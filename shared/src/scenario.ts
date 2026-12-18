@@ -1,7 +1,7 @@
 import type { TestRunResult } from './testing';
 import type { ScenarioKind, TopicId } from './topics';
 
-/** Practice profiles. See PLAN.md D2 and research/interview-formats.md. */
+/** Practice profiles. See PLAN.md D2. */
 export type ProfileId = 'amazon-oa' | 'meta';
 
 /** File and folder names inside a scenario directory: `<dataDir>/scenarios/<id>/`. */

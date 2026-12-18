@@ -2,7 +2,7 @@
 
 A local, single-user simulator for AI-assisted coding interview rounds (Amazon's "Code Repository" OA task, Meta's AI-native round). You fix and extend a small repo against failing tests while a deliberately limited "junior AI dev" assistant helps. Every action is logged, and at the end you get your test score, process metrics and (with the API enabled) a coaching report.
 
-The design and every decision behind it are in [PLAN.md](PLAN.md); the research is in [research/](research/); the grading rubric is [docs/rubric.md](docs/rubric.md).
+The design and every decision behind it are in [PLAN.md](PLAN.md); the grading rubric is [docs/rubric.md](docs/rubric.md). The research notes the plan cites as `research/<name>.md` are kept private and are not in this repo.
 
 ## Requirements
 
@@ -111,7 +111,7 @@ Guardrails in the code: one message in flight per session, at most 60 junior mes
 
 ## Terms
 
-This app is for one person on their own machine. It calls the Anthropic API with your own key and never reads, stores or forwards Claude login credentials. If it ever became multi-user or hosted, each user would need their own API key under Anthropic's Commercial Terms, and the app must not use "Claude" or "Anthropic" in its name or logo. Background: [research/claude-code-integration.md](research/claude-code-integration.md).
+This app is for one person on their own machine. It calls the Anthropic API with your own key and never reads, stores or forwards Claude login credentials. If it ever became multi-user or hosted, each user would need their own API key under Anthropic's Commercial Terms, and the app must not use "Claude" or "Anthropic" in its name or logo.
 
 ## New scenarios
 
@@ -136,4 +136,4 @@ node fixtures/sessions/build.mjs    # regenerate the scripted strong/weak sessio
 - `shared/` — types shared by both (the contracts).
 - `fixtures/` — a toy scenario and scripted sessions used by tests (never used for practice).
 
-Builders never make live model calls: tests use a fake provider, and prompts are tuned with stand-in agents first ([research/junior-standins.md](research/junior-standins.md), [research/grader-standins.md](research/grader-standins.md)).
+Builders never make live model calls: tests use a fake provider, and prompts are tuned with stand-in agents first.

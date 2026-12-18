@@ -1,6 +1,6 @@
 # Grading rubric — AI-assisted practice sessions
 
-v1 draft, 2026-10-10. Derived from [research/interview-formats.md](../research/interview-formats.md). No company publishes a scored rubric for these rounds, so the dimensions come from research and the scale and thresholds are our own starting values, to be tuned after the first real sessions.
+v1 draft, 2026-10-10. Derived from private research notes on the interview formats (not in this repo). No company publishes a scored rubric for these rounds, so the dimensions come from research and the scale and thresholds are our own starting values, to be tuned after the first real sessions.
 
 ## How a session is graded
 

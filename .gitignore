@@ -15,3 +15,6 @@ CLAUDE.local.md
 
 # native app build output
 app/build/
+
+# private research notes, kept out of the repo
+research/
