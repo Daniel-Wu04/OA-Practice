@@ -91,7 +91,13 @@ Every program in a note runs as it stands: copy the code block into a file and r
 | `fake` (default) | An offline canned assistant — good for trying the UI | Free |
 | `anthropic` | Claude via the Anthropic API | API credits |
 
-To use the API, create `.env` in the repo root (it is git-ignored):
+To use the API, copy the example settings file and put in your own key. Any Anthropic API key works; create one in the [Claude Console](https://platform.claude.com). `.env` is git-ignored, so your key never reaches git.
+
+```sh
+cp .env.example .env
+```
+
+Then set these lines in `.env`:
 
 ```sh
 PRACTICE_PROVIDER=anthropic
@@ -101,7 +107,7 @@ PRACTICE_GRADER_MODEL=claude-sonnet-5-5
 PRACTICE_COACH_MODEL=claude-sonnet-5-5
 ```
 
-- **Use a key from your personal Console organization** — the one linked to your Claude plan, so Max's monthly API credits pay for it. Never a work key.
+- **Use your own key, from a personal Console organization**, never an employer's. If it is the organization linked to your Claude plan, the plan's monthly API credits pay for it.
 - **Set a spend limit** in the Console, so the worst case is "the app stops answering".
 - **Never name it `ANTHROPIC_API_KEY`.** Claude Code always uses that variable when it is set, which would silently move your own Claude Code usage onto API billing. The server warns at start-up if it sees it.
 - **Leave `ANTHROPIC_CUSTOM_HEADERS` unset** in the shell you start the app from: the SDK adds those headers to every request. (`ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_BASE_URL` are ignored by design.)
