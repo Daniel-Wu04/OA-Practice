@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { isCardTopicId } from '@lp/shared';
+import { isCardSubjectId, isCardTopicId } from '@lp/shared';
 import { CardsRoute } from './routes/CardsRoute';
 import { HistoryRoute } from './routes/HistoryRoute';
 import { HomeRoute } from './routes/HomeRoute';
@@ -31,7 +31,10 @@ function Route({ path }: { path: string }) {
 
   if (path.startsWith('/cards/')) {
     const [, mode, scope] = /^\/cards\/([^/]+)\/([^/]+)$/.exec(path) ?? [];
-    if ((mode === 'study' || mode === 'quiz') && (scope === 'all' || scope === 'missed' || isCardTopicId(scope))) {
+    if (
+      (mode === 'study' || mode === 'quiz') &&
+      (scope === 'all' || scope === 'missed' || isCardTopicId(scope) || isCardSubjectId(scope))
+    ) {
       return <CardsRoute key={`${mode}/${scope}`} mode={mode} scope={scope} />;
     }
     return <NotFound />;

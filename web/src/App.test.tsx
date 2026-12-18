@@ -98,6 +98,13 @@ describe('App routing', () => {
     expect(screen.getByRole('button', { name: 'Show answer' })).toBeInTheDocument();
   });
 
+  it('renders a study round at #/cards/study/dsa', async () => {
+    render(<App />);
+    goTo('#/cards/study/dsa');
+    expect(await screen.findByRole('heading', { name: 'DSA', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show answer' })).toBeInTheDocument();
+  });
+
   it('renders a quiz round at #/cards/quiz/all', async () => {
     render(<App />);
     goTo('#/cards/quiz/all');

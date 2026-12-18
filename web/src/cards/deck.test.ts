@@ -13,6 +13,14 @@ const EXPECTED_COUNTS: Record<CardTopicId, number> = {
   sorting: 16,
   searching: 8,
   patterns: 12,
+  'oop-basics': 12,
+  'design-principles': 10,
+  'design-patterns': 12,
+  'design-problems': 11,
+  'sd-building-blocks': 12,
+  'sd-data': 12,
+  'sd-scaling': 11,
+  'sd-scenarios': 10,
 };
 
 const PREFIX = new Map<string, string>(CARD_TOPICS.map((t) => [t.id, t.prefix]));
@@ -22,7 +30,7 @@ describe('the cards deck', () => {
     const counts: Record<string, number> = {};
     for (const card of DECK) counts[card.topic] = (counts[card.topic] ?? 0) + 1;
     expect(counts).toEqual(EXPECTED_COUNTS);
-    expect(DECK).toHaveLength(122);
+    expect(DECK).toHaveLength(212);
 
     const order = CARD_TOPICS.map((t) => t.id as string);
     const seen = DECK.map((card) => order.indexOf(card.topic));

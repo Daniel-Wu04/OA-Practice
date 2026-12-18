@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CardProgressResponse } from '@lp/shared';
+import type { Card, CardProgressResponse } from '@lp/shared';
 import {
   cardsForScope,
   isKnown,
@@ -85,6 +85,21 @@ describe('cardsForScope', () => {
     expect(cardsForScope(FIXTURE_DECK, 'graphs', progress)).toEqual([]);
   });
 
+  it('returns a subject scope as that subject\'s cards only, in deck order', () => {
+    expect(ids(cardsForScope(FIXTURE_DECK, 'dsa', progress))).toEqual(ids(FIXTURE_DECK));
+    expect(cardsForScope(FIXTURE_DECK, 'ood', progress)).toEqual([]);
+    const mixed: Card[] = [
+      alpha!,
+      { ...beta!, id: 'ptn-one', topic: 'design-patterns' },
+      gamma!,
+      { ...beta!, id: 'sdd-one', topic: 'sd-data' },
+      { ...gamma!, id: 'oop-one', topic: 'oop-basics' },
+    ];
+    expect(ids(cardsForScope(mixed, 'dsa', progress))).toEqual(['sort-alpha', 'search-gamma']);
+    expect(ids(cardsForScope(mixed, 'ood', progress))).toEqual(['ptn-one', 'oop-one']);
+    expect(ids(cardsForScope(mixed, 'system-design', progress))).toEqual(['sdd-one']);
+  });
+
   it('returns every card for all, as a new array', () => {
     const all = cardsForScope(FIXTURE_DECK, 'all', progress);
     expect(ids(all)).toEqual(ids(FIXTURE_DECK));
@@ -108,6 +123,12 @@ describe('scopeTitle', () => {
     expect(scopeTitle('big-o')).toBe('Big-O and analysing code');
     expect(scopeTitle('all')).toBe('All topics');
     expect(scopeTitle('missed')).toBe('Missed cards');
+  });
+
+  it('names a subject by its title', () => {
+    expect(scopeTitle('dsa')).toBe('DSA');
+    expect(scopeTitle('ood')).toBe('Object-oriented design');
+    expect(scopeTitle('system-design')).toBe('System design');
   });
 });
 

@@ -1,4 +1,11 @@
-import { CARD_TOPICS, type Card, type CardProgressResponse } from '@lp/shared';
+import {
+  CARD_SUBJECTS,
+  CARD_TOPICS,
+  cardSubjectOf,
+  isCardSubjectId,
+  type Card,
+  type CardProgressResponse,
+} from '@lp/shared';
 import type { CardScope } from '../routes/navigate';
 
 /** Fisher–Yates on a copy. `rng` returns a number in [0, 1), like Math.random. */
@@ -26,12 +33,14 @@ function isMissed(progress: CardProgressResponse, cardId: string): boolean {
 export function cardsForScope(deck: readonly Card[], scope: CardScope, progress: CardProgressResponse): Card[] {
   if (scope === 'all') return [...deck];
   if (scope === 'missed') return deck.filter((card) => isMissed(progress, card.id));
+  if (isCardSubjectId(scope)) return deck.filter((card) => cardSubjectOf(card.topic) === scope);
   return deck.filter((card) => card.topic === scope);
 }
 
 export function scopeTitle(scope: CardScope): string {
   if (scope === 'all') return 'All topics';
   if (scope === 'missed') return 'Missed cards';
+  if (isCardSubjectId(scope)) return CARD_SUBJECTS.find((subject) => subject.id === scope)?.title ?? scope;
   return CARD_TOPICS.find((topic) => topic.id === scope)?.title ?? scope;
 }
 

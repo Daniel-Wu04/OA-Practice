@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CardMark, CardProgressResponse } from '@lp/shared';
+import { cardSubjectOf, type CardMark, type CardProgressResponse } from '@lp/shared';
 import { DECK } from '../cards/deck';
 import { CardsRoute } from './CardsRoute';
 import { mockFetch, resetLocation, type FetchCall, type Reply } from './testUtils';
@@ -43,6 +43,8 @@ describe('CardsRoute: the Cards page', () => {
     expect(await screen.findByRole('heading', { name: 'Cards', level: 1 })).toBeInTheDocument();
     expect(within(rowOf('Study All topics')).getByText(`0 / ${DECK.length} known`)).toBeInTheDocument();
     expect(screen.getByText('Nothing missed.')).toBeInTheDocument();
+    const inDsa = DECK.filter((card) => cardSubjectOf(card.topic) === 'dsa').length;
+    expect(within(rowOf('Study All DSA')).getByText(`0 / ${inDsa} known`)).toBeInTheDocument();
   });
 
   it('counts the progress it loaded', async () => {
@@ -73,6 +75,7 @@ describe('CardsRoute: the Cards page', () => {
 describe('CardsRoute: a round', () => {
   it.each([
     ['study', 'sorting', 'Sorting'],
+    ['study', 'dsa', 'DSA'],
     ['quiz', 'graphs', 'Graphs'],
     ['study', 'all', 'All topics'],
     ['quiz', 'missed', 'Missed cards'],
@@ -89,6 +92,10 @@ describe('CardsRoute: a round', () => {
     const sorting = DECK.filter((card) => card.topic === 'sorting').length;
     expect(await screen.findByText(`0 of ${sorting} done`)).toBeInTheDocument();
     unmount();
+    render(<CardsRoute mode="study" scope="dsa" />);
+    const inDsa = DECK.filter((card) => cardSubjectOf(card.topic) === 'dsa').length;
+    expect(await screen.findByText(`0 of ${inDsa} done`)).toBeInTheDocument();
+    cleanup();
     render(<CardsRoute mode="study" scope="all" />);
     expect(await screen.findByText(`0 of ${DECK.length} done`)).toBeInTheDocument();
     cleanup();

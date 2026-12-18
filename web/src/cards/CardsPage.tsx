@@ -1,4 +1,4 @@
-import { CARD_TOPICS, type Card, type CardProgressResponse } from '@lp/shared';
+import { CARD_SUBJECTS, CARD_TOPICS, type Card, type CardProgressResponse } from '@lp/shared';
 import { cardsRoundHash, type CardScope } from '../routes/navigate';
 import { cardsForScope, isKnown } from './round';
 import styles from './Cards.module.css';
@@ -25,14 +25,20 @@ function PracticeLinks({ name, scope }: { name: string; scope: CardScope }) {
 export function CardsPage({ deck, progress }: CardsPageProps) {
   const knownIn = (cards: readonly Card[]) => cards.filter((card) => isKnown(progress, card.id)).length;
   const missed = cardsForScope(deck, 'missed', progress).length;
-  const topics = CARD_TOPICS.map((topic) => ({ topic, cards: cardsForScope(deck, topic.id, progress) })).filter(
-    (entry) => entry.cards.length > 0,
-  );
+  const subjects = CARD_SUBJECTS.map((subject) => ({
+    subject,
+    cards: cardsForScope(deck, subject.id, progress),
+    topics: CARD_TOPICS.filter((topic) => topic.subject === subject.id)
+      .map((topic) => ({ topic, cards: cardsForScope(deck, topic.id, progress) }))
+      .filter((entry) => entry.cards.length > 0),
+  })).filter((entry) => entry.cards.length > 0);
 
   return (
     <div className={styles.page}>
       <h1>Cards</h1>
-      <p className={styles.lead}>DSA theory for online assessments. Study flips a card; Quiz is multiple choice.</p>
+      <p className={styles.lead}>
+        Theory for online assessments and interviews. Study flips a card; Quiz is multiple choice.
+      </p>
 
       <ul className={styles.rows}>
         <li className={styles.row}>
@@ -53,15 +59,30 @@ export function CardsPage({ deck, progress }: CardsPageProps) {
         </li>
       </ul>
 
-      <ul className={styles.rows} aria-label="Topics">
-        {topics.map(({ topic, cards }) => (
-          <li key={topic.id} className={styles.row}>
-            <span className={styles.rowName}>{topic.title}</span>
-            <span className={styles.rowCount}>{`${knownIn(cards)} / ${cards.length} known`}</span>
-            <PracticeLinks name={topic.title} scope={topic.id} />
-          </li>
-        ))}
-      </ul>
+      {subjects.map(({ subject, cards, topics }) => {
+        const headingId = `cards-subject-${subject.id}`;
+        return (
+          <section key={subject.id} aria-labelledby={headingId}>
+            <h2 id={headingId} className={styles.subjectHeading}>
+              {subject.title}
+            </h2>
+            <ul className={styles.rows} aria-label={`${subject.title} topics`}>
+              <li className={styles.row}>
+                <span className={styles.rowName}>{`All ${subject.title}`}</span>
+                <span className={styles.rowCount}>{`${knownIn(cards)} / ${cards.length} known`}</span>
+                <PracticeLinks name={`All ${subject.title}`} scope={subject.id} />
+              </li>
+              {topics.map(({ topic, cards: topicCards }) => (
+                <li key={topic.id} className={styles.row}>
+                  <span className={styles.rowName}>{topic.title}</span>
+                  <span className={styles.rowCount}>{`${knownIn(topicCards)} / ${topicCards.length} known`}</span>
+                  <PracticeLinks name={topic.title} scope={topic.id} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
     </div>
   );
 }

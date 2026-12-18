@@ -52,6 +52,11 @@
   gap: var(--space-2);
 }
 
+/* A subject's heading sits just above its list; the list's own bottom margin separates the groups. */
+.subjectHeading {
+  margin: 0 0 var(--space-2);
+}
+
 /* ------------------------------------------------------------ Rounds */
 
 .round {

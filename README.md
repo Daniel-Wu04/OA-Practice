@@ -58,11 +58,17 @@ pnpm app:win        # builds the web app and puts a "Local Practice" shortcut on
 
 ## Cards
 
-**Cards** (top bar, next to History) is a deck of about 120 DSA theory cards for the multiple-choice part of an online assessment: Big-O and analysing code, arrays and strings, linked lists / stacks / queues, hash tables, trees and heaps, graphs, sorting, searching, and recursion / DP / greedy patterns. Code snippets are Python.
+**Cards** (top bar, next to History) is a deck of about 210 theory cards in three subjects, for the multiple-choice part of an online assessment and for the questions a live interview asks:
+
+- **DSA** (122 cards): Big-O and analysing code, arrays and strings, linked lists / stacks / queues, hash tables, trees and heaps, graphs, sorting, searching, and recursion / DP / greedy patterns.
+- **Object-oriented design** (45 cards): OOP basics, SOLID and design principles, design patterns, and classic design problems (parking lot, elevator, vending machine, library).
+- **System design** (45 cards): building blocks (DNS, load balancer, CDN, cache, queue), data storage, scaling / reliability / estimation, and trade-off scenarios ("which action helps most?").
+
+Code snippets are Python; where interviewers use a Java word that Python lacks (interface, abstract class, private), the card names it and gives the Python equivalent.
 
 - **Study** flips a card: read the question, press **Show answer** (Space), then mark **Missed** (1) or **Got it** (2). A missed card comes back at the end of the round.
 - **Quiz** shows the same card as four shuffled choices (keys 1–4, Enter to check); you get the explanation after each one and a score at the end.
-- Each topic shows how many cards you know. A card counts as known when your latest answer to it, in either mode, was right. **Missed cards** gathers everything whose latest answer was wrong.
+- Topics are grouped by subject. Each subject starts with an **All …** row for a round over the whole subject, and each topic shows how many cards you know. A card counts as known when your latest answer to it, in either mode, was right. **Missed cards** gathers everything whose latest answer was wrong.
 - Progress is saved in `~/.local-practice/cards/progress.json`, so it is the same under `pnpm dev` and the desktop app. Delete that file to start over.
 - The deck is in `web/src/cards/deck/`, one file per topic. No AI is involved: Cards works the same with either provider and costs nothing.
 

@@ -6,7 +6,7 @@ import { isErrno, writeJsonAtomic } from '../sessions/fsutil';
 import { createKeyedQueue } from '../sessions/queue';
 
 const FILE_VERSION = 1;
-/** How many cards one progress file may hold (the deck is about 120; this stops a runaway client). */
+/** How many cards one progress file may hold (the deck is about 210; this stops a runaway client). */
 export const MAX_CARD_MARKS = 2000;
 
 export interface CardStore {
