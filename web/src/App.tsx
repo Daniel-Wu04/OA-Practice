@@ -1,10 +1,11 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { isCardSubjectId, isCardTopicId } from '@lp/shared';
+import { NotePage, NotesPage, findNote } from './notes';
 import { CardsRoute } from './routes/CardsRoute';
 import { HistoryRoute } from './routes/HistoryRoute';
 import { HomeRoute } from './routes/HomeRoute';
 import { ReportRoute } from './routes/ReportRoute';
-import { cardsHash, historyHash, homeHash } from './routes/navigate';
+import { cardsHash, historyHash, homeHash, notesHash } from './routes/navigate';
 import { Loading, NotFound } from './ui/LoadState';
 
 // Lazy so Monaco (pulled in by the Workspace) stays out of the home bundle.
@@ -43,6 +44,15 @@ function Route({ path }: { path: string }) {
     return <NotFound />;
   }
 
+  if (path === '/notes') return <NotesPage />;
+
+  const noteMatch = /^\/notes\/([^/]+)$/.exec(path);
+  if (noteMatch?.[1]) {
+    const id = decodeURIComponent(noteMatch[1]);
+    const note = findNote(id);
+    return note ? <NotePage key={id} note={note} /> : <NotFound />;
+  }
+
   const session = /^\/session\/([^/]+)$/.exec(path);
   if (session?.[1]) {
     const id = decodeURIComponent(session[1]);
@@ -79,6 +89,13 @@ export default function App() {
             aria-current={path === '/cards' || path.startsWith('/cards/') ? 'page' : undefined}
           >
             Cards
+          </a>
+          <a
+            href={notesHash}
+            className="app-nav-link"
+            aria-current={path === '/notes' || path.startsWith('/notes/') ? 'page' : undefined}
+          >
+            Design notes
           </a>
           <a href={historyHash} className="app-nav-link" aria-current={path === '/history' ? 'page' : undefined}>
             History

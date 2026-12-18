@@ -4,6 +4,8 @@ import type { TimedScope } from '../cards/timed';
 export const homeHash = '#/';
 export const historyHash = '#/history';
 export const cardsHash = '#/cards';
+export const notesHash = '#/notes';
+export const noteHash = (noteId: string) => `#/notes/${encodeURIComponent(noteId)}`;
 /** What a round practises: one topic, one whole subject, the whole deck, or the cards last answered wrong. */
 export type CardScope = CardTopicId | CardSubjectId | 'all' | 'missed';
 export const cardsRoundHash = (mode: CardMode, scope: CardScope) => `#/cards/${mode}/${scope}`;

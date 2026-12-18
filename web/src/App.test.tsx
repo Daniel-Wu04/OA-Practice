@@ -50,7 +50,7 @@ describe('App top bar', () => {
     render(<App />);
     const nav = screen.getByRole('navigation', { name: 'Main' });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((l) => l.textContent)).toEqual(['Cards', 'History']);
+    expect(links.map((l) => l.textContent)).toEqual(['Cards', 'Design notes', 'History']);
     expect(within(nav).getByRole('link', { name: 'Cards' })).toHaveAttribute('href', '#/cards');
     expect(within(nav).getByRole('link', { name: 'Cards' })).not.toHaveAttribute('aria-current');
 
@@ -69,6 +69,32 @@ describe('App top bar', () => {
     expect(screen.getByRole('link', { name: 'Local Practice' })).toBeInTheDocument();
     goTo('#/nowhere');
     expect(screen.getByRole('link', { name: 'History' })).toBeInTheDocument();
+  });
+});
+
+describe('App design notes', () => {
+  it('renders the Design notes page at #/notes, with its nav link marked current', () => {
+    render(<App />);
+    goTo('#/notes');
+    expect(screen.getByRole('heading', { name: 'Design notes', level: 1 })).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('link', { name: 'Design notes' })).toHaveAttribute('href', '#/notes');
+    expect(within(nav).getByRole('link', { name: 'Design notes' })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: 'Cards' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('renders one note at #/notes/<id>, with the nav link still marked current', () => {
+    render(<App />);
+    goTo('#/notes/lru-cache');
+    expect(screen.getByRole('heading', { name: 'LRU cache', level: 1 })).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('link', { name: 'Design notes' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('renders Not found at #/notes/<unknown id>', () => {
+    render(<App />);
+    goTo('#/notes/no-such-note');
+    expect(screen.getByRole('heading', { name: 'Not found' })).toBeInTheDocument();
   });
 });
 

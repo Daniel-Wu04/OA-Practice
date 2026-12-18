@@ -58,7 +58,7 @@ pnpm app:win        # builds the web app and puts a "Local Practice" shortcut on
 
 ## Cards
 
-**Cards** (top bar, next to History) is a deck of about 290 theory cards in four subjects, for the multiple-choice part of an online assessment and for the questions a live interview asks:
+**Cards** (top bar) is a deck of about 290 theory cards in four subjects, for the multiple-choice part of an online assessment and for the questions a live interview asks:
 
 - **DSA** (136 cards): Big-O and analysing code, arrays and strings, linked lists / stacks / queues, hash tables, trees and heaps, graphs, sorting, searching, and recursion / DP / greedy patterns.
 - **Object-oriented design** (56 cards): OOP basics, SOLID and design principles, design patterns, and classic design problems (parking lot, elevator, vending machine, library).
@@ -73,6 +73,16 @@ Code snippets are Python; where interviewers use a Java word that Python lacks (
 - Topics are grouped by subject. Each subject starts with an **All …** row for a round over the whole subject, and each topic shows how many cards you know. A card counts as known when your latest answer to it, in either mode, was right. **Missed cards** gathers everything whose latest answer was wrong.
 - Progress is saved in `~/.local-practice/cards/progress.json`, so it is the same under `pnpm dev` and the desktop app. Delete that file to start over.
 - The deck is in `web/src/cards/deck/`, one file per topic. No AI is involved: Cards works the same with either provider and costs nothing.
+
+## Design notes
+
+**Design notes** (top bar, between Cards and History) is ten worked designs to read before a class-design task or a design interview. Nothing is quizzed or tracked.
+
+- **How to run a round:** an object-oriented design round, and a system design round: six steps each, a time plan for 45 minutes, and what the interviewer listens for.
+- **Class design:** LRU cache, moving average over a fixed window, latest value per key (and the value at a time), bounded blocking queue (producer and consumer), animal shelter, parking lot. Each note goes from the task and the questions to ask first, through the idea and the classes, to one complete Python program, a walk-through of its demo, the cost of each method, follow-ups and common mistakes. Java terms are named beside the Python ones.
+- **System design:** URL shortener and rate limiter, in the order of the round: requirements, estimates, API, data model, high-level design, deep dives, trade-offs.
+
+Every program in a note runs as it stands: copy the code block into a file and run it with `python3` (3.10 or later); its demo checks its own results. The notes are markdown files in `web/src/notes/content/`. No AI is involved.
 
 ## The AI provider
 
