@@ -41,8 +41,8 @@ describe('App top bar', () => {
   it('links the title home and has a History link', () => {
     render(<App />);
     const bar = screen.getByRole('banner');
-    expect(within(bar).getByRole('heading', { level: 1, name: 'Local Practice' })).toBeInTheDocument();
-    expect(within(bar).getByRole('link', { name: 'Local Practice' })).toHaveAttribute('href', '#/');
+    expect(within(bar).getByRole('heading', { level: 1, name: 'OA Practice' })).toBeInTheDocument();
+    expect(within(bar).getByRole('link', { name: 'OA Practice' })).toHaveAttribute('href', '#/');
     expect(within(bar).getByRole('link', { name: 'History' })).toHaveAttribute('href', '#/history');
   });
 
@@ -66,7 +66,7 @@ describe('App top bar', () => {
     render(<App />);
     goTo('#/history');
     await screen.findByRole('heading', { name: 'History', level: 1 });
-    expect(screen.getByRole('link', { name: 'Local Practice' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'OA Practice' })).toBeInTheDocument();
     goTo('#/nowhere');
     expect(screen.getByRole('link', { name: 'History' })).toBeInTheDocument();
   });

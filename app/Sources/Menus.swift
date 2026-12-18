@@ -16,14 +16,14 @@ enum Menus {
     }
 
     private static func appMenu() -> NSMenu {
-        let menu = NSMenu(title: "Local Practice")
+        let menu = NSMenu(title: "OA Practice")
         menu.addItem(
-            withTitle: "About Local Practice",
+            withTitle: "About OA Practice",
             action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
             keyEquivalent: ""
         )
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Hide Local Practice", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        menu.addItem(withTitle: "Hide OA Practice", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         let hideOthers = menu.addItem(
             withTitle: "Hide Others",
             action: #selector(NSApplication.hideOtherApplications(_:)),
@@ -32,7 +32,7 @@ enum Menus {
         hideOthers.keyEquivalentModifierMask = [.command, .option]
         menu.addItem(withTitle: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit Local Practice", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "Quit OA Practice", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         return menu
     }
 

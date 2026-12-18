@@ -1,4 +1,4 @@
-# Local Practice launcher for Windows (the counterpart of app/Sources/ServerProcess.swift on macOS).
+# OA Practice launcher for Windows (the counterpart of app/Sources/ServerProcess.swift on macOS).
 # Starts the practice server with no visible window, waits until it answers, shows the site in its
 # own Chrome app-mode window, and exits when that window closes. The server watches this script's
 # process id (PRACTICE_PARENT_PID) and stops itself a moment after this script exits, so this
@@ -27,7 +27,7 @@ function Show-Failure([string]$Text) {
         [Console]::Error.WriteLine($Text)
     } else {
         Add-Type -AssemblyName System.Windows.Forms
-        [void][System.Windows.Forms.MessageBox]::Show($Text, 'Local Practice', 'OK', 'Error')
+        [void][System.Windows.Forms.MessageBox]::Show($Text, 'OA Practice', 'OK', 'Error')
     }
 }
 
@@ -104,18 +104,18 @@ function Start-LocalPractice {
     # 2. Preconditions.
     $nodeCommand = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($nodeCommand -eq $null) {
-        Stop-With 2 ("Local Practice needs Node.js, and 'node' was not found.`n`nInstall Node 24 (https://nodejs.org), open a new window so it is on PATH, then open Local Practice again.")
+        Stop-With 2 ("OA Practice needs Node.js, and 'node' was not found.`n`nInstall Node 24 (https://nodejs.org), open a new window so it is on PATH, then open OA Practice again.")
     }
     if (-not (Test-Path -LiteralPath (Join-Path $serverDir 'node_modules\tsx'))) {
-        Stop-With 2 ("The server's packages are not installed (missing server\node_modules\tsx in $RepoRoot).`n`nRun 'pnpm install' in that folder, then open Local Practice again.")
+        Stop-With 2 ("The server's packages are not installed (missing server\node_modules\tsx in $RepoRoot).`n`nRun 'pnpm install' in that folder, then open OA Practice again.")
     }
     if (-not (Test-Path -LiteralPath (Join-Path $webDir 'index.html'))) {
-        Stop-With 2 ("The web app has not been built (missing web\dist\index.html in $RepoRoot).`n`nRun 'pnpm app:win' in that folder, then open Local Practice again.")
+        Stop-With 2 ("The web app has not been built (missing web\dist\index.html in $RepoRoot).`n`nRun 'pnpm app:win' in that folder, then open OA Practice again.")
     }
 
     # 3. Port check.
     if ((Get-HealthStatus) -ne 0) {
-        Stop-With 3 ("Port $Port is already in use. Local Practice is probably already open, or 'pnpm dev' is running and using that port.`n`nClose the other one first, then open Local Practice again.")
+        Stop-With 3 ("Port $Port is already in use. OA Practice is probably already open, or 'pnpm dev' is running and using that port.`n`nClose the other one first, then open OA Practice again.")
     }
 
     # 4. Start the server: a hidden cmd.exe that runs node and sends stdout and stderr to the log.
@@ -149,7 +149,7 @@ function Start-LocalPractice {
     if (-not $healthy) {
         $tail = Get-LogTail $logFile 15
         $reason = if ($server.HasExited) { 'The server stopped right after starting.' } else { "The server did not answer within $StartTimeoutSeconds seconds." }
-        Stop-With 4 ("Local Practice could not start its server. $reason`n`nLast lines of the server log:`n$tail`n`nFull log: $logFile`n`nFix the problem shown above, then open Local Practice again.")
+        Stop-With 4 ("OA Practice could not start its server. $reason`n`nLast lines of the server log:`n$tail`n`nFull log: $logFile`n`nFix the problem shown above, then open OA Practice again.")
     }
 
     # 6. The browser: Chrome in app mode (no tabs, no address bar), with its own profile folder.
@@ -167,7 +167,7 @@ function Start-LocalPractice {
         if (Test-Path -LiteralPath $candidate) { $browserPath = $candidate; break }
     }
     if ($browserPath -eq $null) {
-        Stop-With 5 ("Local Practice shows itself in Google Chrome, and Chrome was not found.`n`nInstall Chrome (https://www.google.com/chrome), then open Local Practice again.")
+        Stop-With 5 ("OA Practice shows itself in Google Chrome, and Chrome was not found.`n`nInstall Chrome (https://www.google.com/chrome), then open OA Practice again.")
     }
 
     $browserArgumentList = @(
@@ -192,5 +192,5 @@ function Start-LocalPractice {
 try {
     Start-LocalPractice
 } catch {
-    Stop-With 1 ("Local Practice hit an unexpected error: $($_.Exception.Message)`n`nOpen Local Practice again; if it keeps happening, check the server log in $env:LOCALAPPDATA\Local Practice\server.log.")
+    Stop-With 1 ("OA Practice hit an unexpected error: $($_.Exception.Message)`n`nOpen OA Practice again; if it keeps happening, check the server log in $env:LOCALAPPDATA\Local Practice\server.log.")
 }

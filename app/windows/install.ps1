@@ -1,4 +1,4 @@
-# Builds the web app and puts a "Local Practice" shortcut on the Desktop (pnpm app:win).
+# Builds the web app and puts a "OA Practice" shortcut on the Desktop (pnpm app:win).
 # The shortcut runs app\windows\launch.ps1 from this checkout, so re-run this if you move the repo.
 # Run from any directory. -ShortcutDir is only for tests; it defaults to the Desktop.
 #
@@ -37,14 +37,14 @@ if ($buildExit -ne 0) {
 
 # 3. The shortcut: windows PowerShell running the launcher, minimized so no console flashes in front.
 [void](New-Item -ItemType Directory -Force -Path $ShortcutDir)
-$shortcutPath = Join-Path (Resolve-Path -LiteralPath $ShortcutDir).ProviderPath 'Local Practice.lnk'
+$shortcutPath = Join-Path (Resolve-Path -LiteralPath $ShortcutDir).ProviderPath 'OA Practice.lnk'
 $shell = New-Object -ComObject WScript.Shell
 $shortcut = $shell.CreateShortcut($shortcutPath)
 $shortcut.TargetPath = '%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe'
 $shortcut.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $launcher + '"'
 $shortcut.WorkingDirectory = $repoRoot
 $shortcut.WindowStyle = 7
-$shortcut.Description = 'Local Practice'
+$shortcut.Description = 'OA Practice'
 $shortcut.Save()
 
 # 4. Done.

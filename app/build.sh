@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Builds "Local Practice.app" (web app + Swift wrapper) and installs it into ~/Applications.
+# Builds "OA Practice.app" (web app + Swift wrapper) and installs it into ~/Applications.
 # Run from anywhere: pnpm app:build
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 REPO="$(cd "$APP_DIR/.." && pwd -P)"
-BUNDLE="$APP_DIR/build/Local Practice.app"
-INSTALLED="$HOME/Applications/Local Practice.app"
+BUNDLE="$APP_DIR/build/OA Practice.app"
+INSTALLED="$HOME/Applications/OA Practice.app"
 cd "$REPO"
 
 # 1. Replacing the bundle under a running app would pull its files out from under it.
-if pgrep -f "Local Practice.app/Contents/MacOS/LocalPractice" >/dev/null; then
-  echo "Quit Local Practice first." >&2
+if pgrep -f "OA Practice.app/Contents/MacOS/OAPractice" >/dev/null; then
+  echo "Quit OA Practice first." >&2
   exit 1
 fi
 
@@ -41,7 +41,7 @@ iconutil -c icns "$ICON_TMP/AppIcon.iconset" -o "$BUNDLE/Contents/Resources/AppI
 xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 \
   -framework AppKit -framework WebKit \
   "$APP_DIR"/Sources/*.swift \
-  -o "$BUNDLE/Contents/MacOS/LocalPractice"
+  -o "$BUNDLE/Contents/MacOS/OAPractice"
 
 # 5. Ad-hoc signature (no developer account needed).
 codesign --force --sign - "$BUNDLE"

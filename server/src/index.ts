@@ -30,7 +30,7 @@ try {
 } catch (err) {
   if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE') {
     console.error(
-      `Port ${config.port} on ${config.host} is already in use. Is another Local Practice server (or pnpm dev) running?`,
+      `Port ${config.port} on ${config.host} is already in use. Is another OA Practice server (or pnpm dev) running?`,
     );
     process.exit(3);
   }

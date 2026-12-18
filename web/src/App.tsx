@@ -80,7 +80,7 @@ export default function App() {
     <div className="app">
       <header className="app-bar">
         <h1 className="app-title">
-          <a href={homeHash}>Local Practice</a>
+          <a href={homeHash}>OA Practice</a>
         </h1>
         <nav aria-label="Main" className="app-nav">
           <a

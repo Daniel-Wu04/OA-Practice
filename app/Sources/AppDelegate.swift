@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private static let portInUseText =
-        "Another server is using the port (for example pnpm dev). Stop it, then open Local Practice again."
+        "Another server is using the port (for example pnpm dev). Stop it, then open OA Practice again."
 
     private var phase = Phase.launching
     private var window: NSWindow?
@@ -61,13 +61,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let repo = Bundle.main.infoDictionary?["LPRepoPath"] as? String,
               !repo.isEmpty, repo != "__REPO_PATH__"
         else {
-            fail("Local Practice could not start", "The app has no repository path. Run pnpm app:build again.")
+            fail("OA Practice could not start", "The app has no repository path. Run pnpm app:build again.")
             return
         }
 
         // Never start a second server: if anything answers on the port, say so and quit.
         if await Health.status() != nil {
-            fail("Local Practice is already running on port \(LP.port)", Self.portInUseText)
+            fail("OA Practice is already running on port \(LP.port)", Self.portInUseText)
             return
         }
         guard phase == .launching else { return } // quit while checking
@@ -80,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             try server.start()
         } catch {
-            fail("Local Practice could not start", "The server could not be launched: \(error.localizedDescription)")
+            fail("OA Practice could not start", "The server could not be launched: \(error.localizedDescription)")
             return
         }
         phase = .starting
@@ -100,7 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
             if Date() >= deadline {
-                fail("Local Practice could not start", failureDetails(lead: "The server did not answer within 30 seconds."))
+                fail("OA Practice could not start", failureDetails(lead: "The server did not answer within 30 seconds."))
                 return
             }
             try? await Task.sleep(nanoseconds: 250_000_000)
@@ -112,7 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .launching, .starting:
             let portInUse = reason == .exit && status == 3
             let lead = portInUse ? "Port \(LP.port) is already in use. \(Self.portInUseText)" : nil
-            fail("Local Practice could not start", failureDetails(lead: lead))
+            fail("OA Practice could not start", failureDetails(lead: lead))
         case .ready:
             fail("The server stopped unexpectedly", failureDetails(lead: nil))
         case .failed, .quitting:
@@ -129,7 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = "Local Practice"
+        window.title = "OA Practice"
         window.isReleasedWhenClosed = false // we hold it; AppKit must not release it on close
         window.contentMinSize = NSSize(width: 1000, height: 700)
         window.center()
@@ -161,7 +161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         spinner.controlSize = .regular
         spinner.startAnimation(nil)
 
-        let label = NSTextField(labelWithString: "Starting Local Practice…")
+        let label = NSTextField(labelWithString: "Starting OA Practice…")
         label.font = .systemFont(ofSize: 15)
         label.textColor = .secondaryLabelColor
 

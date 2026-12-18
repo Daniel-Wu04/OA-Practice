@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleName</key>
-	<string>Local Practice</string>
+	<string>OA Practice</string>
 	<key>CFBundleDisplayName</key>
-	<string>Local Practice</string>
+	<string>OA Practice</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.danielwu.localpractice</string>
 	<key>CFBundleExecutable</key>
-	<string>LocalPractice</string>
+	<string>OAPractice</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundlePackageType</key>

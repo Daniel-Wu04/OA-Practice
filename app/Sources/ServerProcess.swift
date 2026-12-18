@@ -6,8 +6,8 @@ enum LP {
     static let appURL = URL(string: "http://127.0.0.1:5180/")!
     static let healthURL = URL(string: "http://127.0.0.1:5180/api/health")!
     static let logURL = URL(fileURLWithPath: NSHomeDirectory())
-        .appendingPathComponent("Library/Logs/Local Practice/server.log")
-    static let logDisplayPath = "~/Library/Logs/Local Practice/server.log"
+        .appendingPathComponent("Library/Logs/OA Practice/server.log")
+    static let logDisplayPath = "~/Library/Logs/OA Practice/server.log"
 }
 
 /// GET /api/health with a short timeout.

@@ -1,4 +1,4 @@
-# Local Practice
+# OA Practice
 
 A local, single-user simulator for AI-assisted coding interview rounds (Amazon's "Code Repository" OA task, Meta's AI-native round). You fix and extend a small repo against failing tests while a deliberately limited "junior AI dev" assistant helps. Every action is logged, and at the end you get your test score, process metrics and (with the API enabled) a coaching report.
 
@@ -23,23 +23,23 @@ Your data (scenarios, session logs, workspaces) lives in `~/.local-practice/`, o
 ## Native app (macOS)
 
 ```sh
-pnpm app:build      # builds the web app and Local Practice.app, installs it in ~/Applications
+pnpm app:build      # builds the web app and OA Practice.app, installs it in ~/Applications
 ```
 
-- Open **Local Practice** from `~/Applications`. It starts the server and shows the site in its own window; closing the window or ⌘Q stops the server.
+- Open **OA Practice** from `~/Applications`. It starts the server and shows the site in its own window; closing the window or ⌘Q stops the server.
 - It uses the same data as `pnpm dev`: `~/.local-practice` (and the repo's `.env`).
 - The app serves the *built* web app, so after changing `web/` run `pnpm app:build` again. Server changes apply the next time you open the app. It runs the server from this checkout, so rebuild if you move the repo.
-- The server log is `~/Library/Logs/Local Practice/server.log` (rewritten at each launch).
+- The server log is `~/Library/Logs/OA Practice/server.log` (rewritten at each launch).
 - `pnpm dev` and the app can't run at the same time — both use port 5180. The app tells you if the port is taken.
 - Building needs Xcode (its `swiftc`).
 
 ## Native app (Windows)
 
 ```powershell
-pnpm app:win        # builds the web app and puts a "Local Practice" shortcut on your Desktop
+pnpm app:win        # builds the web app and puts a "OA Practice" shortcut on your Desktop
 ```
 
-- Double-click **Local Practice** on the Desktop. It starts the server (no console window) and shows the site in its own Chrome window with no tabs or address bar; closing that window stops the server a second or two later.
+- Double-click **OA Practice** on the Desktop. It starts the server (no console window) and shows the site in its own Chrome window with no tabs or address bar; closing that window stops the server a second or two later.
 - It uses the same data as `pnpm dev`: `%USERPROFILE%\.local-practice` (and the repo's `.env`).
 - The shortcut serves the *built* web app, so after changing `web/` run `pnpm app:win` again. Server changes apply the next time you open it. It runs the server from this checkout, so run `pnpm app:win` again if you move the repo.
 - The server log is `%LOCALAPPDATA%\Local Practice\server.log` (rewritten at each launch). The launcher tells you in a message box if something is missing or the server does not start.
