@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "bugs": [
+    {
+      "id": "string-route-id",
+      "topic": "types-coercion",
+      "hints": [
+        "`GET /plants/1` answers 404 \"Plant 1 not found\", yet plant 1 is in the sample data. Follow the id from the URL down to the repository lookup and check what value it holds at each step.",
+        "The `GET /:id` handler in `src/plantsRouter.js`, and `findById` in `src/plantRepository.js`. Compare that handler with the `POST /:id/water` handler, which also reads an id from the URL.",
+        "Express hands every route parameter over as a string, so the handler passes `\"1\"`, and `findById` compares it with `===` to the number `1`; `===` checks the type as well as the value, so they never match. Convert the id first, as the water handler does: `plantService.getPlant(parseId(req.params.id))`."
+      ],
+      "tests": [
+        "tests/plants.test.js > GET /plants/:id returns the plant and the date it next needs water",
+        "tests/plants.hidden.test.js > plant care API (hidden) GET /plants/:id shows the new date after the plant is watered"
+      ]
+    },
+    {
+      "id": "create-status",
+      "topic": "rest-contracts",
+      "hints": [
+        "Adding a plant works, but look at the HTTP status code of the response and at what the test expects. Then check what the README's endpoint table promises for `POST /plants`.",
+        "The `POST /` handler in `src/plantsRouter.js`.",
+        "`res.json(plant)` answers 200 OK by default. A request that creates something should answer 201 Created, and the README promises it: `res.status(201).json(plant)`."
+      ],
+      "tests": [
+        "tests/plants.test.js > POST /plants adds a plant and returns 201 with the new plant",
+        "tests/plants.hidden.test.js > plant care API (hidden) POST /plants answers 201 and the new plant appears in the list"
+      ]
+    },
+    {
+      "id": "water-missing-plant",
+      "topic": "validation-guards",
+      "hints": [
+        "Watering a plant that does not exist answers 500, which means the server crashed, instead of 404 Not Found. Ask what the code does when the lookup finds no plant.",
+        "`waterPlant` in `src/plantService.js`. Compare it with `getPlant` just above it.",
+        "`waterPlant` uses `plant.id` without checking that a plant was found; for an unknown id `plant` is `undefined`, so reading `.id` throws a TypeError and the error handler answers 500. Copy the guard from `getPlant` to just before the update: `if (!plant) { throw new NotFoundError(...); }`, with the same message."
+      ],
+      "tests": [
+        "tests/plants.test.js > POST /plants/:id/water returns 404 for a plant that does not exist",
+        "tests/plants.hidden.test.js > plant care API (hidden) POST /plants/abc/water returns 404 instead of crashing"
+      ]
+    }
+  ]
+}
