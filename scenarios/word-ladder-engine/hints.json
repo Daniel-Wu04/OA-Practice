@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "bugs": [
+    {
+      "id": "last-letter-skipped",
+      "topic": "boundaries",
+      "hints": [
+        "Look at the exact moves the failing validator tests get wrong: one valid move is rejected and one invalid move is accepted. Which letter position do those moves have in common?",
+        "`countLetterDifferences` in `src/words.js`, which `validateMove` in `src/moves.js` uses to count changed letters.",
+        "`last` is the index of the final letter, so `i < last` stops one position early and never compares that letter. Include it: `for (let i = 0; i <= last; i += 1)` (or loop while `i < shared`)."
+      ],
+      "tests": [
+        "tests/stage1.test.js > move validator accepts a move that changes one letter",
+        "tests/stage1.test.js > move validator rejects a move that changes more than one letter"
+      ]
+    }
+  ]
+}

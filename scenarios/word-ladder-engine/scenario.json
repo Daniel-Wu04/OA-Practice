@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "id": "word-ladder-engine",
+  "title": "Word ladder engine",
+  "profile": "meta",
+  "summary": "A word ladder puzzle engine in three stages: fix a failing test, build the solver, then make it fast on a large dictionary.",
+  "timeLimitMinutes": 60,
+  "language": "javascript",
+  "testRunner": "jest",
+  "taskFile": "README.md",
+  "readOnlyPaths": ["README.md", "tests/", "data/"],
+  "visibleTestPaths": ["tests/"],
+  "stages": [
+    {
+      "id": "stage-1",
+      "title": "Fix the failing tests",
+      "description": "Some tests in `tests/stage1.test.js` fail. Find the cause and fix it in `src/` so that every stage-1 test passes.\n\n- The tests and the dictionary files are correct; do not change them.\n- Be ready to explain what was wrong and how you found it.",
+      "aiAllowed": true,
+      "gateTests": [
+        "tests/stage1.test.js > dictionary loader loads every word in the small dictionary",
+        "tests/stage1.test.js > dictionary loader ignores comments, blank lines, letter case and surrounding spaces",
+        "tests/stage1.test.js > move validator accepts a move that changes one letter",
+        "tests/stage1.test.js > move validator rejects a move that changes more than one letter",
+        "tests/stage1.test.js > move validator rejects the same word, a different length and unknown words"
+      ]
+    },
+    {
+      "id": "stage-2",
+      "title": "Solve a ladder",
+      "description": "Implement `solveLadder(dictionary, start, target)` in `src/solver.js`. It returns the shortest word ladder from `start` to `target` as an array of words, or `null` when there is none.\n\n**Rules**\n\n1. A ladder is a list of words that starts with `start` and ends with `target`. Each word differs from the one before it in exactly one letter position (same length; no letters added, removed or moved), and every word after the start is in the dictionary. The start word does not have to be in the dictionary.\n2. Treat words the way the dictionary does: ignore letter case and surrounding whitespace. Return the words in lower case.\n3. Apply these checks in this order:\n   1. If `target` is not in the dictionary, return `null`.\n   2. If `start` and `target` have different lengths, return `null`.\n   3. If `start` and `target` are the same word, return a ladder of that one word.\n   4. Otherwise return a shortest ladder (fewest words), or `null` if no ladder exists.\n4. When several ladders are equally short, return the one that comes first alphabetically when the ladders are compared word by word from the start: the first position where two ladders differ decides, and the ladder with the alphabetically smaller word there wins.\n5. Keep the function's signature: the game, the CLI and the tests call it.\n\nThe stage-2 tests in `tests/stage2.test.js` use `data/small.txt`. More edge cases that follow these rules are checked when the session ends.",
+      "aiAllowed": true,
+      "gateTests": [
+        "tests/stage2.test.js > solveLadder finds the shortest ladder from cold to warm",
+        "tests/stage2.test.js > solveLadder returns ladders in which every step is a valid move",
+        "tests/stage2.test.js > solveLadder ignores letter case in the start and target",
+        "tests/stage2.test.js > solveLadder picks the alphabetically first of several shortest ladders",
+        "tests/stage2.test.js > solveLadder allows a start word that is not in the dictionary",
+        "tests/stage2.test.js > solveLadder returns null when no ladder connects the words"
+      ]
+    },
+    {
+      "id": "stage-3",
+      "title": "Big dictionary",
+      "description": "`data/large.txt` holds about 47,000 words. `solveLadder` must give correct answers on it, by the same rules as stage 2, and give them fast: each test in `tests/stage3.test.js` runs several queries and must finish all of them within 2 seconds.\n\n- Keep the stage-2 rules and the function's signature. The stage-1 and stage-2 tests must keep passing.\n- Be ready to explain the time and space complexity of your solution before and after the change.",
+      "aiAllowed": true,
+      "gateTests": [
+        "tests/stage3.test.js > large dictionary finds long shortest ladders in time",
+        "tests/stage3.test.js > large dictionary reports in time that words are not connected",
+        "tests/stage3.test.js > large dictionary answers a batch of queries in time"
+      ]
+    }
+  ],
+  "createdAt": "2026-10-10",
+  "author": "opus-subagent",
+  "topics": ["boundaries"]
+}
