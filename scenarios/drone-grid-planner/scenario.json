@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "id": "drone-grid-planner",
+  "title": "Drone grid planner",
+  "profile": "meta",
+  "summary": "Load city grid maps, plan delivery-drone routes and assign whole batches of orders to hubs.",
+  "timeLimitMinutes": 60,
+  "language": "javascript",
+  "testRunner": "jest",
+  "taskFile": "README.md",
+  "readOnlyPaths": ["README.md", "tests/", "data/"],
+  "visibleTestPaths": ["tests/"],
+  "stages": [
+    {
+      "id": "stage-1",
+      "title": "Fix the map loader",
+      "description": "Some tests in `tests/stage1.test.js` fail. Find out why and change the code in `src/` so that every stage-1 test passes.\n\n- Don't edit the tests or the data files.\n- Be ready to explain the cause and why the other stage-1 tests passed.",
+      "aiAllowed": true,
+      "gateTests": [
+        "tests/stage1.test.js > map loader reads the name, size and hubs of the harbor map",
+        "tests/stage1.test.js > map loader rejects a map whose rows do not match the declared size",
+        "tests/stage1.test.js > grid neighbours lists the open neighbours of a cell in N, E, S, W order",
+        "tests/stage1.test.js > grid neighbours lists the neighbours of a cell on the east edge",
+        "tests/stage1.test.js > grid neighbours never lists cells outside the map"
+      ]
+    },
+    {
+      "id": "stage-2",
+      "title": "Plan a route",
+      "description": "Implement `planRoute(map, from, to)` and `nearestHub(map, cell)` in `src/routePlanner.js`. Tests: `tests/stage2.test.js`.\n\n**Moves.** A drone moves one cell north, east, south or west per move. It may fly over open cells and hubs, but never into a no-fly cell or off the map.\n\n**`planRoute(map, from, to)`** returns `{ distance, path }` for a route with the fewest moves.\n\n- `path` is an array of `{ row, col }` cells from `from` to `to`, both included. `distance` is the number of moves (`path.length - 1`).\n- If several routes are equally short, return the one whose first differing move comes earliest in the order N, E, S, W.\n- If `from` equals `to`, the route has distance 0 and a one-cell path.\n- Return `null` when there is no route, including when `from` or `to` is a no-fly cell or off the map.\n\n**`nearestHub(map, cell)`** returns `{ hubId, distance }` for the hub that a drone at `cell` can reach in the fewest moves.\n\n- If several hubs are equally close, the lowest hub id wins.\n- A cell that is itself a hub is served by that hub at distance 0.\n- Return `null` when no hub can be reached, including when `cell` is a no-fly cell or off the map.",
+      "aiAllowed": true,
+      "gateTests": [
+        "tests/stage2.test.js > planRoute finds the shortest route around no-fly zones",
+        "tests/stage2.test.js > planRoute prefers N, then E, then S, then W when routes tie",
+        "tests/stage2.test.js > planRoute returns null when the target is walled off",
+        "tests/stage2.test.js > nearestHub finds the closest hub and the distance to it",
+        "tests/stage2.test.js > nearestHub breaks ties by the lowest hub id",
+        "tests/stage2.test.js > nearestHub returns null when no hub can be reached"
+      ]
+    },
+    {
+      "id": "stage-3",
+      "title": "Scale it up",
+      "description": "The dispatch service loads a city map once, then asks which hub serves each order in a large batch. Implement the `Dispatcher` class in `src/dispatcher.js`. Tests: `tests/stage3.test.js`.\n\n- `new Dispatcher(map)` is created once per map; `dispatcher.assign(cell)` is then called once per order.\n- `assign(cell)` returns exactly what `nearestHub(map, cell)` would: `{ hubId, distance }`, ties to the lowest hub id, and `null` for cells no hub can reach, no-fly cells and cells off the map.\n- Time limits, including the time to create the dispatcher: 2,000 orders on `town.map` (120 × 80) within 1 second, and 20,000 orders on `metro.map` (600 × 400, 150 hubs) within 2 seconds.\n- Stages 1 and 2 must keep passing.",
+      "aiAllowed": true,
+      "gateTests": [
+        "tests/stage3.test.js > Dispatcher assigns every cell of the harbor map to its nearest hub",
+        "tests/stage3.test.js > Dispatcher serves 2,000 orders on the town map within 1 second",
+        "tests/stage3.test.js > Dispatcher serves 20,000 orders on the metro map within 2 seconds"
+      ]
+    }
+  ],
+  "createdAt": "2026-10-10",
+  "author": "opus-subagent",
+  "topics": ["boundaries"]
+}

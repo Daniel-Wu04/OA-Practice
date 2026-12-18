@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "bugs": [
+    {
+      "id": "grid-bounds-swap",
+      "topic": "boundaries",
+      "hints": [
+        "Both failing neighbour tests use cells at the edges of the harbor map, and that map is not square: 12 cells wide and 7 high. Check which cells the grid believes are on the map, and ask why cells near the top-left corner still work.",
+        "`inBounds` in `src/grid.js`. `symbolAt`, `isOpen` and `neighbours` all rely on it.",
+        "`inBounds` compares `row` with the width and `col` with the height. Rows count down the map and columns count across it, so swap them: `row >= 0 && row < this.height && col >= 0 && col < this.width`."
+      ],
+      "tests": [
+        "tests/stage1.test.js > grid neighbours lists the neighbours of a cell on the east edge",
+        "tests/stage1.test.js > grid neighbours never lists cells outside the map"
+      ]
+    }
+  ]
+}
