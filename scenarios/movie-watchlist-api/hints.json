@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "bugs": [
+    {
+      "id": "page-slice-end",
+      "topic": "boundaries",
+      "hints": [
+        "Ask for `/movies?page=1&pageSize=5` and then `page=2`. Count the results on each page, and work out which title from the full, sorted catalogue never appears on either.",
+        "`paginate` in `src/utils/pagination.js`, the line that cuts the page out of the sorted list. Compare what `lastIndex` stands for with what the second argument of `Array.prototype.slice` means.",
+        "`lastIndex` is the index of the last movie on the page (inclusive), but `slice(start, end)` stops before `end`, so every full page drops its last movie. Include it: `items.slice(firstIndex, lastIndex + 1)` (or `items.slice(firstIndex, firstIndex + pageSize)`)."
+      ],
+      "tests": [
+        "tests/movies.test.js > GET /movies returns the requested page of the catalogue",
+        "tests/watchlist-api.hidden.test.js > movie watchlist API (hidden) pages through the whole catalogue without skipping a movie"
+      ]
+    },
+    {
+      "id": "movie-genres-unvalidated",
+      "topic": "validation-guards",
+      "hints": [
+        "Send `POST /movies` as the admin with every field except `genres`. A 500 means some code threw an error nobody planned for: which line could throw when `genres` is missing?",
+        "`createMovie` in `src/services/movieService.js` calls `validateMovie` (in `src/utils/validation.js`) and then `uniqueGenres(data.genres)`. Compare the fields `validateMovie` checks with the fields listed in `MOVIE_FIELDS`.",
+        "`validateMovie` never checks `genres`, so `genres.map` throws a TypeError on `undefined` (or on a string) and the error handler answers 500. Add a check that collects a problem like the others: `if (!Array.isArray(movie.genres) || movie.genres.length === 0 || !movie.genres.every(isNonEmptyString)) { problems.push('genres must be a non-empty list of genre names'); }`."
+      ],
+      "tests": [
+        "tests/movies.test.js > POST /movies rejects a movie without genres with 400",
+        "tests/watchlist-api.hidden.test.js > movie watchlist API (hidden) POST /movies answers 400 for empty or malformed genre lists"
+      ]
+    },
+    {
+      "id": "rating-lookup-raw-id",
+      "topic": "types-coercion",
+      "hints": [
+        "Rate a movie you have already rated (Nina has rated Parasite). The answer is 201, as if no earlier rating existed. Check which value is used to look up the earlier rating, and what type it has.",
+        "`rateMovie` in `src/services/ratingService.js`, the `findByUserAndMovie` call, and the `===` comparison inside `findByUserAndMovie` in `src/repositories/ratingRepository.js`.",
+        "`movieId` is the raw route parameter, the string \"4\", while stored ratings hold the number 4, so `===` never matches and a second rating is created. Look up with the parsed id of the movie that was loaded: `ratingRepository.findByUserAndMovie(user.id, movie.id)`."
+      ],
+      "tests": [
+        "tests/movies.test.js > POST /movies/:id/ratings replaces the user's earlier rating instead of adding another",
+        "tests/watchlist-api.hidden.test.js > movie watchlist API (hidden) rating the same movie twice keeps one rating per user"
+      ]
+    },
+    {
+      "id": "watchlist-reset-shares-seed",
+      "topic": "tests-that-lie",
+      "hints": [
+        "Run the failing watchlist test on its own (`npx jest -t \"GET /watchlist filters to the movies still to watch\"`). It passes alone but fails in the full run. What did the test before it change, and why does the reset before each test not undo that change?",
+        "`reset` in `src/repositories/watchlistRepository.js`, read together with `update` in the same file. Compare this `reset` with the `reset` of the other repositories.",
+        "`[...seed.watchlist]` copies the array but not the entry objects inside it, so `update` (`Object.assign(entry, changes)`) edits the seed records themselves and every later reset brings the edited records back. Copy each entry: `entries = seed.watchlist.map(clone);`."
+      ],
+      "tests": [
+        "tests/watchlist.test.js > GET /watchlist filters to the movies still to watch",
+        "tests/watchlist-api.hidden.test.js > movie watchlist API (hidden) a fresh store holds the seeded watchlist entries"
+      ]
+    }
+  ]
+}
