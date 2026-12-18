@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "bugs": [
+    {
+      "id": "members-me-route-order",
+      "topic": "rest-contracts",
+      "hints": [
+        "A member asking for their own profile at `GET /members/me` gets 403, and a librarian gets 400 \"id must be a positive integer\". Ask yourself which route is really handling that request.",
+        "The order of the routes in `src/routes/members.js`. Express tries routes from top to bottom and runs the first one whose path matches.",
+        "`/:id` is registered before `/me`, so `/members/me` matches `/:id` with `id = \"me\"`. Move `router.get('/me', membersController.getCurrentMember);` above the `/:id` route."
+      ],
+      "tests": [
+        "tests/members.test.js > GET /members/me returns the profile of the calling member",
+        "tests/library.hidden.test.js > library API (hidden) GET /members/me works for members and librarians"
+      ]
+    },
+    {
+      "id": "borrow-status",
+      "topic": "rest-contracts",
+      "hints": [
+        "Borrowing a book works, but look at the HTTP status code `POST /loans` answers with. Compare it with what the failing test expects, and with what the other create endpoint in this API sends.",
+        "`borrowBook` in `src/controllers/loansController.js`. Put it next to `createBook` in `src/controllers/booksController.js`.",
+        "`res.json(loan)` answers 200 OK by default. A new loan is a created resource, so answer 201 Created: `res.status(201).json(loan);`."
+      ],
+      "tests": [
+        "tests/loans.test.js > POST /loans borrows an available copy for 14 days"
+      ]
+    },
+    {
+      "id": "search-case",
+      "topic": "types-coercion",
+      "hints": [
+        "Searching the catalogue for `Dune` finds nothing. Try `dune` and compare the results.",
+        "`listBooks` and `matchesSearch` in `src/services/bookService.js`. Look at how the search term and the book's title and author are each prepared before they are compared.",
+        "The title and author are lower-cased but the search term is only trimmed, so a query with any capital letter never matches. Lower-case the term too: `search.trim().toLowerCase()`."
+      ],
+      "tests": [
+        "tests/books.test.js > GET /books searches by title and by author",
+        "tests/library.hidden.test.js > library API (hidden) search ignores the case of the query"
+      ]
+    },
+    {
+      "id": "return-not-shelved",
+      "topic": "async",
+      "hints": [
+        "Return a book on time, then look at that book's `availableCopies`. Did the copy go back on the shelf?",
+        "`checkInCopy` in `src/services/inventoryService.js`. Compare it with `checkOutCopy` just above it, and read the comment at the top of `src/repositories/copyRepository.js` about what reads return.",
+        "`checkInCopy` changes the status on a snapshot (a copy of the record that the repository handed out) and never writes it back, so the stored copy stays on loan. Save it the way `checkOutCopy` does: `return copyRepository.update(copy.id, { status: COPY_STATUS.AVAILABLE });`."
+      ],
+      "tests": [
+        "tests/loans.test.js > POST /loans/:id/return returns a book on time without a fee"
+      ]
+    },
+    {
+      "id": "overdue-fee-days",
+      "topic": "boundaries",
+      "hints": [
+        "The README says each day or part of a day late costs 25 cents. Work out by hand the fee for a book returned exactly 3 days late and for one returned 2 days and 1 hour late, then compare with what the API charges.",
+        "`calculateOverdueFee` in `src/utils/fees.js`: the line that turns the late time into a number of days.",
+        "`Math.floor(lateMs / MS_PER_DAY) + 1` adds an extra day whenever the lateness is a whole number of days. Round up instead: `const daysLate = Math.ceil(lateMs / MS_PER_DAY);` counts a part day as a full day, but an exact day only once."
+      ],
+      "tests": [
+        "tests/loans.test.js > POST /loans/:id/return charges 25 cents for each day a book is late"
+      ]
+    },
+    {
+      "id": "loan-ownership",
+      "topic": "validation-guards",
+      "hints": [
+        "The README says members see and manage only their own loans. Sign in as one member and ask for, or try to return, a loan that belongs to someone else.",
+        "`getLoan` in `src/services/loanService.js` (`returnLoan` goes through it too). Compare it with `listLoans` in the same file.",
+        "`getLoan` receives the member but never uses it, so any member can read or return any loan. Treat another member's loan as not found, and keep librarians' access to every loan: `if (!loan || (!isLibrarian(member) && loan.memberId !== member.id)) { throw new NotFoundError('Loan not found'); }`."
+      ],
+      "tests": [
+        "tests/library.hidden.test.js > library API (hidden) a member cannot read another member's loan",
+        "tests/library.hidden.test.js > library API (hidden) a member cannot return another member's loan"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "library-loans-api",
+  "title": "Library loans API",
+  "profile": "amazon-oa",
+  "summary": "A layered Express API for a public library's catalogue, members and book loans, with failing tests.",
+  "timeLimitMinutes": 60,
+  "language": "javascript",
+  "testRunner": "jest",
+  "taskFile": "README.md",
+  "readOnlyPaths": ["README.md", "tests/"],
+  "visibleTestPaths": ["tests/"],
+  "stages": [
+    {
+      "id": "main",
+      "title": "Make the failing tests pass",
+      "description": "Fix the bugs in `src/` so that every test in `tests/` passes, without changing the README or the tests.",
+      "aiAllowed": true
+    }
+  ],
+  "createdAt": "2026-10-10",
+  "author": "opus-subagent",
+  "topics": ["validation-guards", "types-coercion", "rest-contracts", "boundaries", "async"]
+}
