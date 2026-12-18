@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "learn-room-scheduler",
+  "title": "Learn: Room scheduler",
+  "profile": "meta",
+  "summary": "A small meeting-room booking engine in two stages: fix the failing booking rules, then find the free time left in a room.",
+  "timeLimitMinutes": 45,
+  "language": "javascript",
+  "testRunner": "jest",
+  "taskFile": "README.md",
+  "readOnlyPaths": [
+    "README.md",
+    "tests/"
+  ],
+  "visibleTestPaths": [
+    "tests/"
+  ],
+  "stages": [
+    {
+      "id": "stage-1",
+      "title": "Fix the booking rules",
+      "description": "Some tests in `tests/stage1.test.js` fail. Find out why and change the code in `src/` so that every stage-1 test passes.\n\n- Don't edit the README or the tests.\n- Be ready to explain the cause of each failure, and why the other stage-1 tests passed.",
+      "aiAllowed": true,
+      "gateTests": [
+        "tests/stage1.test.js > clock converts between \"HH:MM\" and minutes since midnight",
+        "tests/stage1.test.js > clock rejects text that is not a time of day",
+        "tests/stage1.test.js > Schedule books a room and returns the booking",
+        "tests/stage1.test.js > Schedule rejects a booking that overlaps another in the same room",
+        "tests/stage1.test.js > Schedule allows the same time in a different room",
+        "tests/stage1.test.js > Schedule allows back-to-back meetings in the same room",
+        "tests/stage1.test.js > Schedule rejects a booking that does not end after it starts",
+        "tests/stage1.test.js > Schedule rejects bookings outside opening hours",
+        "tests/stage1.test.js > Schedule accepts a booking that fills the whole opening day",
+        "tests/stage1.test.js > Schedule lists a room's bookings, earliest first",
+        "tests/stage1.test.js > Schedule cancels a booking by its id"
+      ]
+    },
+    {
+      "id": "stage-2",
+      "title": "Find free slots",
+      "description": "Implement `findFreeSlots(schedule, room, minutes)` in `src/freeSlots.js`. Tests: `tests/stage2.test.js`.\n\n- It returns the free stretches of time in `room` between opening time (08:00) and closing time (18:00), earliest first, as `{ start, end }` objects with `\"HH:MM\"` times.\n- A free stretch runs from the end of one booking (or opening time) to the start of the next booking (or closing time). Back-to-back bookings leave no free time between them.\n- Leave out stretches shorter than `minutes` (a whole number, at least 1). A stretch exactly `minutes` long is kept.\n- Only bookings in `room` count, and a cancelled booking no longer takes up any time.\n- `findFreeSlots` must not change the schedule. The stage-1 tests must keep passing.\n\nMore edge cases that follow these rules are checked when the session ends.",
+      "aiAllowed": true,
+      "gateTests": [
+        "tests/stage2.test.js > findFreeSlots returns the whole opening day for an empty room",
+        "tests/stage2.test.js > findFreeSlots lists the gaps between bookings, earliest first",
+        "tests/stage2.test.js > findFreeSlots leaves out gaps shorter than the requested length",
+        "tests/stage2.test.js > findFreeSlots treats back-to-back meetings as one busy stretch",
+        "tests/stage2.test.js > findFreeSlots only looks at the requested room",
+        "tests/stage2.test.js > findFreeSlots shows the time of a cancelled meeting as free again",
+        "tests/stage2.test.js > findFreeSlots returns an empty list when the room is booked all day"
+      ]
+    }
+  ],
+  "createdAt": "2026-10-10",
+  "author": "opus-subagent",
+  "kind": "learning",
+  "topics": [
+    "boundaries",
+    "logic-slips",
+    "tests-that-lie"
+  ]
+}

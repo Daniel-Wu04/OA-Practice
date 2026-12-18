@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "bugs": [
+    {
+      "id": "back-to-back-overlap",
+      "topic": "boundaries",
+      "hints": [
+        "A meeting from 11:00 to 12:00 is refused because the room is \"already booked from 10:00 to 11:00\". Do those two meetings share any minute? Check the README's rule for when two bookings clash.",
+        "`overlaps` in `src/schedule.js`, which `book` uses to look for a clash.",
+        "A booking runs up to, but not including, its end time, so 10:00–11:00 and 11:00–12:00 only touch at 11:00 and share no minute. `<=` counts touching ranges as overlapping; use strict comparisons: `return a.start < b.end && b.start < a.end;`."
+      ],
+      "tests": [
+        "tests/stage1.test.js > Schedule allows back-to-back meetings in the same room",
+        "tests/edge-cases.hidden.test.js > room scheduler (hidden) a booking may start exactly when another ends, in either order"
+      ]
+    },
+    {
+      "id": "opening-hours-check",
+      "topic": "logic-slips",
+      "hints": [
+        "A booking from 07:30 to 08:30 is accepted, although the building opens at 08:00. Try a few bookings that break the opening hours in different ways (too early, too late, both): which ones does the check actually stop?",
+        "The opening-hours check in `book`, in `src/schedule.js`.",
+        "The condition joins its two parts with `&&` (and), so it only rejects a booking that starts too early AND ends too late. Either problem alone should be enough, so join them with `||` (or): `if (range.start < OPENS_AT || range.end > CLOSES_AT)`."
+      ],
+      "tests": [
+        "tests/stage1.test.js > Schedule rejects bookings outside opening hours",
+        "tests/edge-cases.hidden.test.js > room scheduler (hidden) rejects a booking that runs one minute past closing time"
+      ]
+    },
+    {
+      "id": "cancel-keeps-booking",
+      "topic": "tests-that-lie",
+      "hints": [
+        "Book a meeting, cancel it, then call `bookingsFor` for that room. Is the meeting really gone? The stage-1 test for `cancel` passes, so read exactly what that test checks, and what it does not.",
+        "`cancel` in `src/schedule.js`. The stage-1 test \"cancels a booking by its id\" in `tests/stage1.test.js` only checks the value `cancel` returns (`true` or `false`), never that the booking left the schedule, so it passes on broken code: a test that lies.",
+        "`this.bookings.slice(index, 1)` builds a new array and throws it away; `slice` never changes the original array. `splice` is the method that removes items in place: `this.bookings.splice(index, 1);`. A test that tells the truth checks the effect, not just the return value: after cancelling, `bookingsFor` no longer lists the meeting and its time is free again."
+      ],
+      "tests": [
+        "tests/stage2.test.js > findFreeSlots shows the time of a cancelled meeting as free again",
+        "tests/edge-cases.hidden.test.js > room scheduler (hidden) a cancelled booking is gone and its time can be booked again"
+      ]
+    }
+  ]
+}
